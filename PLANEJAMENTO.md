@@ -173,7 +173,7 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 **Provar o broker da turma sem placa** (escada E0–E8 adaptada)
 - [x] `teste_sem_instalar.py localhost --sem-tls --anonimo` — **Evidência:** `[SUCESSO]` (21/11, broker de teste na porta 18830)
 - [ ] `teste_sem_instalar.py <broker> --porta 8883 --ca ca.crt --usuario <eq>` — **Evidência:** cinco etapas OK
-- [ ] MQTT Explorer conectado com TLS e validação ligada — **Evidência:** árvore do ramo da equipe visível (no perfil `local`: teste S-06)
+- [x] MQTT Explorer conectado com TLS e validação ligada — **Evidência:** árvore do ramo da equipe visível (perfil `local`: S-06 em 21/11; repetir no perfil `turma` quando houver)
 - [ ] Se o TLS falhar só no PC: conferir a interceptação pelo antivírus (manual Node-RED §3.4)
 - [x] ACL provada no perfil `local` (permitido chega, proibido some, `Denied PUBLISH` no log) — T-02
 - [ ] Publicar e assinar em `sensor/<eq>/teste` no broker da turma — **Evidência:** mensagem vista no Explorer (prova a ACL da turma)

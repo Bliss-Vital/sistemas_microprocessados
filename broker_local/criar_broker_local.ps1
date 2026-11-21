@@ -137,7 +137,6 @@ function Texto-Conf([bool]$naRede) {
 @"
 # mosquitto.conf do perfil '$Perfil' (gerado por criar_broker_local.ps1)
 # Mesmos limites do broker da turma (instalar_broker.sh do professor).
-per_listener_settings false
 allow_anonymous false
 password_file $(Barra $Passwd)
 acl_file      $(Barra $Acl)

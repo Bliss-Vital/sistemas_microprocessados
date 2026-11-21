@@ -164,12 +164,12 @@ $s = @("-h", "127.0.0.1", "-p", "8883", "--cafile", $p.ca)
 
 | # | Janela | Comando | Esperado | Obtido | OK |
 |---|---|---|---|---|---|
-| S-01 | R | `.\mosquitto_sub.exe @s -u painel -P $p.usuarios.painel.senha -t "sensor/eq01/#" -v` | aguardando | | [ ] |
-| S-02 | E | `.\mosquitto_pub.exe @s -u esp32 -P $p.usuarios.esp32.senha -t "sensor/eq01/alarme" -m '{"impacto":true}'` | chega na R | | [ ] |
-| S-03 | E | `.\mosquitto_pub.exe @s -u esp32 -P $p.usuarios.esp32.senha -t "sensor/eq01/teste" -m "proibido"` | **não** chega; a Janela B mostra `Denied PUBLISH` | | [ ] |
-| S-04 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 8883 -t teste -m x` (sem TLS) | erro, porque a conexão foi recusada | | [ ] |
-| S-05 | E | `.\mosquitto_pub.exe @s -u esp32 -P errada -t teste -m x` | `not authorised` | | [ ] |
-| S-06 | qualquer | MQTT Explorer: host `127.0.0.1`, porta 8883, *Encryption* ligado, *Validate certificate* ligado, *Advanced → Certificates → Server Certificate (CA)* = `D:\iot\segredos\perfis\local\ca.crt`, usuário `admin` | árvore com `sensor/eq01/...` | | [ ] |
+| S-01 | R | `.\mosquitto_sub.exe @s -u painel -P $p.usuarios.painel.senha -t "sensor/eq01/#" -v` | aguardando | Janela B: `New client connected ... (p4, c1, k60, u'painel')` · `negotiated TLSv1.3 cipher TLS_AES_256_GCM_SHA384` · `Received SUBSCRIBE ... sensor/eq01/# (QoS 0)` | [x] |
+| S-02 | E | `.\mosquitto_pub.exe @s -u esp32 -P $p.usuarios.esp32.senha -t "sensor/eq01/alarme" -m '{\"impacto\":true}'` | chega na R, **com as aspas** | Chegou `sensor/eq01/alarme {impacto:true}`: **o PowerShell 5.1 removeu as aspas internas** (B: `... (14 bytes)`, em vez de 16). Roteamento e ACL OK; para o JSON chegar íntegro no 5.1, escapar as aspas com `\"` (comando acima). **S-02b**, com `\"`: `sensor/eq01/alarme {"impacto":true}`, B: `(16 bytes)` ✔ | [x] |
+| S-03 | E | `.\mosquitto_pub.exe @s -u esp32 -P $p.usuarios.esp32.senha -t "sensor/eq01/teste" -m "proibido"` | **não** chega; a Janela B mostra `Denied PUBLISH` | E: nenhum erro. R: nada chegou. B: `Denied PUBLISH from ... (u'esp32') 'sensor/eq01/teste', ... (8 bytes)` | [x] |
+| S-04 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 8883 -t teste -m x` (sem TLS) | erro, porque a conexão foi recusada | `Error: protocol error`: o cliente falou MQTT em texto aberto e o broker esperava o início de um TLS | [x] |
+| S-05 | E | `.\mosquitto_pub.exe @s -u esp32 -P errada -t teste -m x` | `not authorised` | `Connection error: Connection Refused: not authorised` / `Error: The connection was refused` | [x] |
+| S-06 | qualquer | MQTT Explorer: host `127.0.0.1`, porta 8883, *Encryption* ligado, *Validate certificate* ligado, *Advanced → Certificates → Server Certificate (CA)* = `D:\iot\segredos\perfis\local\ca.crt`, usuário `admin` | árvore com `sensor/eq01/...` | Conectou como `admin`, com TLS e validação do certificado ligada. Árvore `sensor > eq01 > alarme` com o JSON `{"impacto":true}`. | [x] |
 
 ---
 
