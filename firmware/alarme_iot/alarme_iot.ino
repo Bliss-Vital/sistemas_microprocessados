@@ -1,0 +1,461 @@
+// =====================================================================
+// alarme_iot.ino - Alarme de impacto IoT
+// Sistemas Microprocessados - UFABC
+// ---------------------------------------------------------------------
+// MPU6050 (GY-521) -> ESP32 DevKit V1 -> MQTT (TLS) -> Node-RED
+//
+// Tres tarefas FreeRTOS, ligadas por filas (sem variaveis compartilhadas):
+//
+//   [nucleo 1] tarefaSensor  100 Hz --filaAmostras--> tarefaAlarme [nucleo 1]
+//                                                       |  deteccao.h
+//                                                       |  LED + buzzer
+//                         filaDados (ultima leitura, 10 Hz) |  filaEventos
+//                                                       v  (alarmes/acks)
+//   [nucleo 0] tarefaMqtt  <------------------------------+
+//                 |  Wi-Fi, TLS, reconexao sem travar o alarme
+//                 +--filaLimiar (limiar vindo do painel)--> tarefaAlarme
+//
+// O alarme local (LED/buzzer) funciona SEM rede. Alarmes ocorridos sem
+// rede ficam na filaEventos e sao publicados quando a conexao volta.
+//
+// Configuracao: config.h (gerado por broker_local\gerar_config.ps1).
+// Comandos pelo Monitor Serial (115200): ajuda, estado, limiar X, teste
+// =====================================================================
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <PubSubClient.h>
+#include <Preferences.h>
+#include <Wire.h>
+#include <time.h>
+#include <sys/time.h>
+#include <math.h>
+
+#include "config.h"
+#include "mpu6050.h"
+#include "deteccao.h"
+
+// ---- Pinos (ESP32 DevKit V1; ver PLANEJAMENTO.md secao 4.2) ----------
+constexpr int PINO_SDA        = 21;
+constexpr int PINO_SCL        = 22;
+constexpr int PINO_BUZZER     = 25;   // via transistor NPN
+constexpr int PINO_LED_ALARME = 26;   // vermelho
+constexpr int PINO_LED_ARMADO = 27;   // verde: sistema ligado e armado
+constexpr int PINO_BOTAO      = 33;   // silenciar o buzzer (INPUT_PULLUP)
+constexpr int PINO_LED_REDE   = 2;    // LED azul da placa: MQTT conectado
+
+// Buzzer: 0 = ativo (liga/desliga); 1 = passivo (precisa de frequencia)
+#ifndef BUZZER_PASSIVO
+#define BUZZER_PASSIVO 0
+#endif
+constexpr uint32_t FREQ_BUZZER = 2700;   // Hz, so para o passivo
+
+// ---- Tempos ---------------------------------------------------------
+constexpr uint32_t PERIODO_AMOSTRA_MS = 10;    // 100 Hz
+constexpr uint32_t DIVISOR_PUBLICACAO = 10;    // 100 Hz / 10 = 10 Hz
+constexpr uint16_t MQTT_KEEPALIVE_S   = 15;
+constexpr uint32_t BACKOFF_MIN_MS     = 1000;
+constexpr uint32_t BACKOFF_MAX_MS     = 30000;
+
+// ---- Mensagens entre tarefas -----------------------------------------
+struct Amostra { float ax, ay, az; uint32_t tMs; };
+
+enum class TipoEvento : uint8_t { ALARME, FIM_ALARME, ACK_LIMIAR };
+struct EventoMsg {
+  TipoEvento tipo;
+  float mag;        // ALARME: pico; FIM: ultimo
+  float limiar;     // limiar em vigor
+  bool aceito;      // ACK: o pedido foi aceito?
+  uint64_t ts;      // instante do evento (ms desde 1970, ou millis())
+  uint32_t total;   // numero do alarme
+};
+
+static QueueHandle_t filaAmostras;   // sensor -> alarme   (20 amostras)
+static QueueHandle_t filaDados;      // alarme -> mqtt     (1, sobrescreve)
+static QueueHandle_t filaEventos;    // alarme -> mqtt     (16, nao perde alarme)
+static QueueHandle_t filaLimiar;     // mqtt   -> alarme   (1, sobrescreve)
+
+// Comandos do Serial (loop) para as tarefas: so flags atomicas simples
+static volatile bool pedidoTesteImpacto = false;
+
+static Mpu6050 mpu;
+static Preferences prefs;
+
+// Calibracao (so a tarefaSensor escreve, antes de comecar a produzir)
+static float offX = 0, offY = 0, offZ = 0;
+
+// Estado para o comando "estado" (leitura informativa, sem decisao)
+static volatile deteccao::Estado estadoAtual = deteccao::Estado::NORMAL;
+static volatile float limiarAtual = 2.5f;
+static volatile float magAtual = 0.0f;
+static volatile uint32_t totalAlarmes = 0;
+static volatile uint32_t amostrasPerdidas = 0;
+static volatile bool mqttConectado = false;   // so a tarefaMqtt escreve
+
+// ---------------------------------------------------------------------
+// Horario: ms desde 1970 se o NTP ja sincronizou; senao, millis()
+// ---------------------------------------------------------------------
+static bool relogioSincronizado() {
+  return time(nullptr) > 1700000000;   // depois de nov/2023
+}
+static uint64_t agoraMs() {
+  if (!relogioSincronizado()) return millis();
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  return (uint64_t)tv.tv_sec * 1000ULL + tv.tv_usec / 1000;
+}
+
+// Envia para a fila; se estiver cheia, descarta o MAIS ANTIGO (o
+// alarme novo importa mais que o velho ainda nao publicado).
+static void enviarEvento(const EventoMsg& e) {
+  if (xQueueSend(filaEventos, &e, 0) != pdTRUE) {
+    EventoMsg descartado;
+    xQueueReceive(filaEventos, &descartado, 0);
+    xQueueSend(filaEventos, &e, 0);
+  }
+}
+
+// =====================================================================
+// tarefaSensor (nucleo 1, prioridade alta): amostragem exata a 100 Hz
+// =====================================================================
+static void calibrar() {
+  // Placa parada e deitada: media de 200 amostras (2 s). O eixo Z deve
+  // marcar +-1 g; X e Y, zero. Se a placa estiver mexendo ou de lado,
+  // a calibracao e pulada (offsets = 0) para nao piorar a leitura.
+  const int N = 200;
+  float sx = 0, sy = 0, sz = 0, sm = 0, sm2 = 0;
+  int ok = 0;
+  for (int i = 0; i < N; ++i) {
+    float ax, ay, az;
+    if (mpu.ler(ax, ay, az)) {
+      sx += ax; sy += ay; sz += az;
+      float m = sqrtf(ax * ax + ay * ay + az * az);
+      sm += m; sm2 += m * m; ++ok;
+    }
+    vTaskDelay(pdMS_TO_TICKS(PERIODO_AMOSTRA_MS));
+  }
+  if (ok < N / 2) { Serial.println("[calib] leituras insuficientes; sem calibracao"); return; }
+  float mx = sx / ok, my = sy / ok, mz = sz / ok;
+  float media = sm / ok;
+  float desvio = sqrtf(fmaxf(sm2 / ok - media * media, 0.0f));
+  if (desvio > 0.05f) {
+    Serial.printf("[calib] placa mexendo (desvio %.3f g); sem calibracao\n", desvio);
+    return;
+  }
+  if (fabsf(mz) < 0.8f) {
+    Serial.printf("[calib] placa nao esta deitada (z = %.2f g); sem calibracao\n", mz);
+    return;
+  }
+  offX = mx;
+  offY = my;
+  offZ = mz - (mz > 0 ? 1.0f : -1.0f);
+  Serial.printf("[calib] offsets x=%.3f y=%.3f z=%.3f g (ruido %.3f g)\n", offX, offY, offZ, desvio);
+}
+
+static void tarefaSensor(void*) {
+  calibrar();
+  TickType_t proximo = xTaskGetTickCount();
+  int injetar = -1;                     // passo do impacto simulado (comando "teste")
+  for (;;) {
+    vTaskDelayUntil(&proximo, pdMS_TO_TICKS(PERIODO_AMOSTRA_MS));
+    Amostra a;
+    if (!mpu.ler(a.ax, a.ay, a.az)) continue;   // erro de I2C: pula esta amostra
+    a.ax -= offX; a.ay -= offY; a.az -= offZ;
+
+    if (pedidoTesteImpacto) { pedidoTesteImpacto = false; injetar = 0; }
+    if (injetar >= 0) {                 // meio-seno de 50 ms, +4 g no Z
+      a.az += 4.0f * sinf(3.14159265f * (injetar + 1) / 6.0f);
+      if (++injetar >= 5) injetar = -1;
+    }
+    a.tMs = millis();
+    if (xQueueSend(filaAmostras, &a, 0) != pdTRUE) amostrasPerdidas = amostrasPerdidas + 1;
+  }
+}
+
+// =====================================================================
+// tarefaAlarme (nucleo 1): deteccao, LED, buzzer, limiar
+// =====================================================================
+static void buzzer(bool ligado) {
+#if BUZZER_PASSIVO
+  ledcWriteTone(PINO_BUZZER, ligado ? FREQ_BUZZER : 0);
+#else
+  digitalWrite(PINO_BUZZER, ligado ? HIGH : LOW);
+#endif
+}
+
+static void tarefaAlarme(void*) {
+  deteccao::Config cfg;
+  cfg.limiarG = prefs.getFloat("limiar", cfg.limiarG);   // sobrevive ao reset
+  deteccao::Detector det(cfg);
+  limiarAtual = det.limiar();
+  Serial.printf("[alarme] limiar %.2f g (NVS), histerese %.2f g\n", det.limiar(), det.histereseEfetiva());
+
+  bool silenciado = false;
+  uint32_t contador = 0;
+  for (;;) {
+    Amostra a;
+    if (xQueueReceive(filaAmostras, &a, pdMS_TO_TICKS(100)) != pdTRUE) continue;
+
+    // ---- limiar novo vindo do painel (MQTT) ----
+    float pedido;
+    if (xQueueReceive(filaLimiar, &pedido, 0) == pdTRUE) {
+      bool ok = det.definirLimiar(pedido);
+      if (ok && fabsf(prefs.getFloat("limiar", -1) - det.limiar()) > 0.001f)
+        prefs.putFloat("limiar", det.limiar());          // grava so se mudou (poupa a flash)
+      limiarAtual = det.limiar();
+      Serial.printf("[alarme] limiar %.2f g %s\n", pedido, ok ? "aplicado" : "REJEITADO");
+      enviarEvento({TipoEvento::ACK_LIMIAR, 0, det.limiar(), ok, agoraMs(), det.totalAlarmes()});
+    }
+
+    // ---- deteccao ----
+    deteccao::Evento ev = det.atualizar(a.ax, a.ay, a.az, a.tMs);
+    if (ev == deteccao::Evento::DISPAROU) {
+      silenciado = false;
+      Serial.printf("[alarme] IMPACTO! |a| = %.2f g (limiar %.2f)\n", det.magPico(), det.limiar());
+      enviarEvento({TipoEvento::ALARME, det.magPico(), det.limiar(), true, agoraMs(), det.totalAlarmes()});
+    } else if (ev == deteccao::Evento::FIM_ALARME) {
+      Serial.println("[alarme] fim do alarme; em espera");
+      enviarEvento({TipoEvento::FIM_ALARME, det.magnitude(), det.limiar(), true, agoraMs(), det.totalAlarmes()});
+    } else if (ev == deteccao::Evento::REARMOU) {
+      Serial.println("[alarme] rearmado");
+    }
+
+    // ---- saidas locais ----
+    bool alarme = det.alarmeAtivo();
+    if (alarme && digitalRead(PINO_BOTAO) == LOW) silenciado = true;
+    digitalWrite(PINO_LED_ALARME, alarme ? HIGH : LOW);
+    bool bip = ((a.tMs / 200) % 2) == 0;                  // 200 ms ligado / 200 ms desligado
+    buzzer(alarme && !silenciado && bip);
+    digitalWrite(PINO_LED_ARMADO, det.estado() == deteccao::Estado::NORMAL ? HIGH : LOW);
+
+    estadoAtual = det.estado();
+    magAtual = det.magnitude();
+    totalAlarmes = det.totalAlarmes();
+
+    // ---- 1 de cada 10 amostras vai para o painel (10 Hz) ----
+    if (++contador % DIVISOR_PUBLICACAO == 0) xQueueOverwrite(filaDados, &a);
+  }
+}
+
+// =====================================================================
+// tarefaMqtt (nucleo 0): Wi-Fi, TLS e MQTT sem bloquear o alarme
+// =====================================================================
+#if MODO_WOKWI
+static WiFiClient rede;                  // Wokwi: broker publico sem TLS
+#else
+static WiFiClientSecure rede;            // placa real: TLS com a CA do broker
+#endif
+static PubSubClient mqtt(rede);
+static char clientId[24];
+
+static void aoReceber(char* topico, byte* carga, unsigned int n) {
+  // So assinamos o limiar. Conversao estrita: "2.5" vale; "abc", "2.5x"
+  // e vazio viram NaN e sao rejeitados pela deteccao (valida a faixa).
+  char txt[16];
+  if (n == 0 || n >= sizeof(txt)) {
+    Serial.printf("[mqtt] %s: carga de %u bytes ignorada\n", topico, n);
+    float invalido = NAN;
+    xQueueOverwrite(filaLimiar, &invalido);
+    return;
+  }
+  memcpy(txt, carga, n);
+  txt[n] = '\0';
+  for (char* p = txt; *p; ++p) if (*p == ',') *p = '.';  // aceita "2,5"
+  char* fim = nullptr;
+  float v = strtof(txt, &fim);
+  while (fim && (*fim == ' ' || *fim == '\r' || *fim == '\n')) ++fim;
+  if (fim == txt || (fim && *fim != '\0')) v = NAN;
+  Serial.printf("[mqtt] %s = \"%s\"\n", topico, txt);
+  xQueueOverwrite(filaLimiar, &v);
+}
+
+static bool publicarEvento(const EventoMsg& e) {
+  char json[160];
+  const char* topico = TOPICO_ALARME;
+  bool reter = true;
+  switch (e.tipo) {
+    case TipoEvento::ALARME:
+      snprintf(json, sizeof(json),
+               "{\"estado\":\"ALARME\",\"mag\":%.2f,\"limiar\":%.2f,\"n\":%u,\"ts\":%llu}",
+               e.mag, e.limiar, (unsigned)e.total, (unsigned long long)e.ts);
+      break;
+    case TipoEvento::FIM_ALARME:
+      snprintf(json, sizeof(json),
+               "{\"estado\":\"NORMAL\",\"mag\":%.2f,\"limiar\":%.2f,\"n\":%u,\"ts\":%llu}",
+               e.mag, e.limiar, (unsigned)e.total, (unsigned long long)e.ts);
+      break;
+    case TipoEvento::ACK_LIMIAR:
+      topico = TOPICO_ACK;
+      snprintf(json, sizeof(json), "{\"limiar\":%.2f,\"aceito\":%s,\"ts\":%llu}",
+               e.limiar, e.aceito ? "true" : "false", (unsigned long long)e.ts);
+      break;
+  }
+  return mqtt.publish(topico, json, reter);
+}
+
+static bool conectarMqtt() {
+  Serial.printf("[mqtt] conectando a %s:%d como %s ...\n", MQTT_SERVIDOR, MQTT_PORTA, clientId);
+#if MODO_WOKWI
+  bool ok = mqtt.connect(clientId, nullptr, nullptr, TOPICO_STATUS, 1, true, "offline");
+#else
+  bool ok = mqtt.connect(clientId, MQTT_USUARIO, MQTT_SENHA, TOPICO_STATUS, 1, true, "offline");
+#endif
+  if (!ok) {
+    // -4 timeout, -2 sem conexao TCP/TLS, 4 senha mal formada, 5 nao autorizado
+    Serial.printf("[mqtt] falhou, estado = %d\n", mqtt.state());
+    return false;
+  }
+  mqtt.publish(TOPICO_STATUS, "online", true);
+  mqtt.subscribe(TOPICO_LIMIAR, 1);          // o retido chega logo em seguida
+  Serial.println("[mqtt] conectado; status=online; assinando o limiar");
+  return true;
+}
+
+static void tarefaMqtt(void*) {
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  snprintf(clientId, sizeof(clientId), "esp32-%02X%02X%02X", mac[3], mac[4], mac[5]);
+#if MODO_WOKWI
+  WiFi.begin(WIFI_SSID, WIFI_SENHA, 6);     // canal 6 acelera a conexao no Wokwi
+#else
+  WiFi.begin(WIFI_SSID, WIFI_SENHA);
+  rede.setCACert(CA_CERT);
+  rede.setHandshakeTimeout(10);
+#endif
+  mqtt.setServer(MQTT_SERVIDOR, MQTT_PORTA);
+  mqtt.setCallback(aoReceber);
+  mqtt.setBufferSize(512);
+  mqtt.setKeepAlive(MQTT_KEEPALIVE_S);
+  mqtt.setSocketTimeout(5);
+
+  bool ntpPedido = false;
+  bool wifiAnterior = false;
+  uint32_t proximaTentativa = 0, backoff = BACKOFF_MIN_MS;
+
+  for (;;) {
+    bool wifi = WiFi.status() == WL_CONNECTED;
+    if (wifi != wifiAnterior) {
+      if (wifi) Serial.printf("[wifi] conectado, IP %s, RSSI %d dBm\n",
+                              WiFi.localIP().toString().c_str(), WiFi.RSSI());
+      else      Serial.println("[wifi] sem conexao (reconexao automatica)");
+      wifiAnterior = wifi;
+    }
+    if (wifi && !ntpPedido) {
+      configTime(-3 * 3600, 0, "pool.ntp.org", "a.st1.ntp.br");   // UTC-3
+      ntpPedido = true;
+    }
+
+    if (wifi && !mqtt.connected() && (int32_t)(millis() - proximaTentativa) >= 0) {
+      if (conectarMqtt()) backoff = BACKOFF_MIN_MS;
+      else backoff = min(backoff * 2, BACKOFF_MAX_MS);   // espaca as tentativas
+      proximaTentativa = millis() + backoff;
+    }
+
+    bool conectado = mqtt.connected();
+    mqttConectado = conectado;
+    digitalWrite(PINO_LED_REDE, conectado ? HIGH : (wifi && (millis() / 500) % 2) ? HIGH : LOW);
+
+    if (conectado) {
+      mqtt.loop();
+      // eventos (alarmes e acks): so saem da fila depois de publicados
+      EventoMsg e;
+      while (xQueuePeek(filaEventos, &e, 0) == pdTRUE) {
+        if (!publicarEvento(e)) break;
+        xQueueReceive(filaEventos, &e, 0);
+      }
+      // dados a 10 Hz (so a leitura mais recente; o resto nao importa)
+      Amostra a;
+      if (xQueueReceive(filaDados, &a, 0) == pdTRUE) {
+        char json[128];
+        float m = sqrtf(a.ax * a.ax + a.ay * a.ay + a.az * a.az);
+        snprintf(json, sizeof(json),
+                 "{\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"mag\":%.3f,\"ts\":%llu}",
+                 a.ax, a.ay, a.az, m, (unsigned long long)agoraMs());
+        mqtt.publish(TOPICO_DADOS, json, false);
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+// =====================================================================
+// setup / loop
+// =====================================================================
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  Serial.println("\n=== Alarme de impacto IoT - ESP32 DevKit V1 ===");
+#if MODO_WOKWI
+  Serial.println("MODO WOKWI: broker publico, sem TLS");
+#endif
+
+  pinMode(PINO_LED_ALARME, OUTPUT);
+  pinMode(PINO_LED_ARMADO, OUTPUT);
+  pinMode(PINO_LED_REDE, OUTPUT);
+  pinMode(PINO_BOTAO, INPUT_PULLUP);
+#if BUZZER_PASSIVO
+  ledcAttach(PINO_BUZZER, FREQ_BUZZER, 8);
+#else
+  pinMode(PINO_BUZZER, OUTPUT);
+#endif
+  buzzer(false);
+
+  prefs.begin("alarme", false);
+
+  Wire.begin(PINO_SDA, PINO_SCL);
+  Wire.setClock(400000);
+  while (!mpu.iniciar(Wire)) {
+    // Sem sensor nao ha alarme: avisa e tenta de novo (LED vermelho piscando)
+    Serial.println("[mpu] MPU6050 nao responde: confira SDA=21, SCL=22, VCC=3V3, GND");
+    digitalWrite(PINO_LED_ALARME, !digitalRead(PINO_LED_ALARME));
+    delay(1000);
+  }
+  digitalWrite(PINO_LED_ALARME, LOW);
+  Serial.printf("[mpu] WHO_AM_I = 0x%02X%s; escala +-8 g; 100 Hz\n", mpu.whoAmI(),
+                mpu.original() ? " (MPU6050)" : " (compativel, nao e o MPU6050 original)");
+
+  filaAmostras = xQueueCreate(20, sizeof(Amostra));
+  filaDados    = xQueueCreate(1, sizeof(Amostra));
+  filaEventos  = xQueueCreate(16, sizeof(EventoMsg));
+  filaLimiar   = xQueueCreate(1, sizeof(float));
+
+  //                       funcao        nome      pilha  arg  prio  handle  nucleo
+  xTaskCreatePinnedToCore(tarefaSensor, "sensor",  4096, nullptr, 3, nullptr, 1);
+  xTaskCreatePinnedToCore(tarefaAlarme, "alarme",  4096, nullptr, 2, nullptr, 1);
+  xTaskCreatePinnedToCore(tarefaMqtt,   "mqtt",   10240, nullptr, 1, nullptr, 0);
+
+  Serial.println("Digite 'ajuda' no Monitor Serial para ver os comandos.");
+}
+
+// O loop() do Arduino roda no nucleo 1 com prioridade baixa: so le comandos.
+void loop() {
+  static char linha[32];
+  static uint8_t n = 0;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n' && n < sizeof(linha) - 1) { linha[n++] = c; continue; }
+    linha[n] = '\0';
+    n = 0;
+    if (strcmp(linha, "ajuda") == 0) {
+      Serial.println("ajuda | estado | limiar X (ex.: limiar 3.0) | teste (simula um impacto)");
+    } else if (strcmp(linha, "estado") == 0) {
+      Serial.printf("estado=%s |a|=%.2f g limiar=%.2f g alarmes=%u perdidas=%u erros_i2c=%u\n",
+                    deteccao::nomeEstado(estadoAtual), magAtual, limiarAtual,
+                    (unsigned)totalAlarmes, (unsigned)amostrasPerdidas, (unsigned)mpu.erros());
+      Serial.printf("wifi=%s mqtt=%s relogio=%s heap_livre=%u\n",
+                    WiFi.status() == WL_CONNECTED ? "ok" : "nao", mqttConectado ? "ok" : "nao",
+                    relogioSincronizado() ? "NTP" : "millis", (unsigned)ESP.getFreeHeap());
+    } else if (strncmp(linha, "limiar ", 7) == 0) {
+      float v = strtof(linha + 7, nullptr);
+      xQueueOverwrite(filaLimiar, &v);    // mesmo caminho do painel (validado)
+    } else if (strcmp(linha, "teste") == 0) {
+      pedidoTesteImpacto = true;
+      Serial.println("simulando um impacto de +4 g por 50 ms...");
+    } else if (linha[0] != '\0') {
+      Serial.printf("comando desconhecido: '%s' (digite ajuda)\n", linha);
+    }
+  }
+  delay(20);
+}

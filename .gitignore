@@ -64,3 +64,6 @@ MosquittoWindowsDiagnósticoESP32/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# ===== Wokwi: copia gerada por wokwi/preparar_wokwi.ps1 =====
+wokwi/projeto/

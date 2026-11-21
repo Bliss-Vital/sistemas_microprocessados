@@ -197,25 +197,26 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [x] Filtro: média móvel exponencial (EMA) nos eixos, com `α` configurável; justificar a escolha da frequência de corte no relatório (α = 0,5 → f<sub>c</sub> ≈ 11,5 Hz a 100 Hz; teste D12)
 
 **Firmware**
-- [ ] `config.example.h` (padrão do professor): Wi-Fi, broker, porta, usuário, senha, `CA_CERT`, prefixo `<eq>`; perfis **TURMA (TLS 8883)** e **LOCAL (1883)** escolhidos por `#define`
-- [ ] Driver MPU6050 por `Wire`: acordar (`PWR_MGMT_1`), escala ±8 g (`ACCEL_CONFIG`), filtro DLPF (`CONFIG`), leitura em rajada de 6 bytes, conferência do `WHO_AM_I` (0x68)
-- [ ] Calibração de offset na partida (média de ~200 amostras em repouso)
-- [ ] `tarefaSensor` (núcleo 1, 100 Hz, `vTaskDelayUntil`) → fila para o alarme e para o MQTT
-- [ ] `tarefaAlarme` (núcleo 1): roda a `deteccao.h`, aciona LED e buzzer e **funciona sem rede**
-- [ ] `tarefaMqtt` (núcleo 0):
+- [x] `config.example.h` (padrão do professor): Wi-Fi, broker, porta, usuário, senha, `CA_CERT`, prefixo `<eq>`; perfis **TURMA (TLS 8883)** e **LOCAL (1883)** escolhidos por `#define`
+- [x] Driver MPU6050 por `Wire`: acordar (`PWR_MGMT_1`), escala ±8 g (`ACCEL_CONFIG`), filtro DLPF (`CONFIG`), leitura em rajada de 6 bytes, conferência do `WHO_AM_I` (0x68)
+- [x] Calibração de offset na partida (média de ~200 amostras em repouso)
+- [x] `tarefaSensor` (núcleo 1, 100 Hz, `vTaskDelayUntil`) → fila para o alarme e para o MQTT
+- [x] `tarefaAlarme` (núcleo 1): roda a `deteccao.h`, aciona LED e buzzer e **funciona sem rede**
+- [x] `tarefaMqtt` (núcleo 0):
   - `WiFiClientSecure` + `setCACert`; reconexão sem bloquear, espaçada (backoff)
   - LWT `status=offline` retido; `keepalive` de 15 s; `setBufferSize(512)`
   - publica `accel/xyz` a 10 Hz e `alarme` na mudança de estado
   - assina `config/<eq>/threshold` e valida o valor (faixa 1,2–8 g, rejeita texto inválido)
-- [ ] Limiar protegido por mutex + salvo na NVS (`Preferences`): sobrevive ao reset
-- [ ] Horário NTP (`configTime`) para `ts`; usa `millis()` se ainda não sincronizou
-- [ ] Fila de alarmes pendentes: um alarme ocorrido **sem rede** é publicado quando a rede volta
-- [ ] Comandos pelo Monitor Serial para depurar (`estado`, `limiar X`, `teste`), no estilo do sketch do professor
-- [ ] **Evidência:** compila sem avisos para "DOIT ESP32 DEVKIT V1" (`esp32:esp32:esp32doit-devkit-v1`); anotar o uso de flash e RAM
+- [x] Limiar passado por **fila** (`filaLimiar`, `xQueueOverwrite`) em vez de mutex: só a `tarefaAlarme` mexe no detector. Salvo na NVS (`Preferences`, só grava se mudou) e sobrevive ao reset
+- [x] Horário NTP (`configTime`) para `ts`; usa `millis()` se ainda não sincronizou
+- [x] Fila de alarmes pendentes: um alarme ocorrido **sem rede** é publicado quando a rede volta
+- [x] Comandos pelo Monitor Serial para depurar (`estado`, `limiar X`, `teste`), no estilo do sketch do professor
+- [x] **Evidência:** compila sem avisos nos arquivos do projeto para "DOIT ESP32 DEVKIT V1" (`firmware\compilar.ps1`, 21/11): **TLS 80% flash / 14% RAM**; **Wokwi 74% / 14%**. *Flash apertada: se crescer, trocar o esquema de partição (ex.: "Minimal SPIFFS").*
+- [x] `config.h` **gerado** do perfil ativo por `broker_local\gerar_config.ps1` (Wi-Fi em `D:\iot\segredos\wifi.json`); `-Wokwi` gera a versão sem senhas
 
 **Simulação**
-- [ ] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32 DevKit V1 (a placa padrão do Wokwi) + MPU6050 + LED + buzzer
-- [ ] No Wokwi, usar o perfil **público** (`test.mosquitto.org` ou `broker.hivemq.com`, tópicos únicos) — **não colocar as senhas da turma no Wokwi**
+- [ ] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32 DevKit V1 (a placa padrão do Wokwi) + MPU6050 + LED + buzzer — arquivos prontos com `wokwi\preparar_wokwi.ps1` (circuito em `wokwi\diagram.json`)
+- [x] No Wokwi, usar o perfil **público** (`broker.hivemq.com:1883`, prefixo único aleatório em `D:\iot\segredos\wokwi-prefixo.txt`) — **sem nenhuma senha** (conferido no `config.h` gerado)
 - [ ] **Evidência:** ao mover o slider do MPU no Wokwi, o alarme dispara, o LED acende e a mensagem aparece no MQTT Explorer
 
 ### Fase 2 — Node-RED e notificação, sem hardware (qua 25/11 → seg 30/11)
