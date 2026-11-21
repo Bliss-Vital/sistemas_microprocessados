@@ -1,0 +1,269 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- sketch.ino (alarme\_iot.ino)}
+\input{../estilo}
+\newcommand{\INO}{\FW alarme_iot.ino}
+
+\begin{document}
+\capa{sketch.ino}{O programa principal, trecho a trecho}%
+{Arquivo real: \cmd{firmware/alarme\_iot/alarme\_iot.ino} (no Wokwi, \cmd{sketch.ino}).
+Os números à esquerda são as linhas do arquivo.}
+
+\tableofcontents
+
+% =====================================================================
+\section{O mapa do programa}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm and 1.1cm,
+  tarefa/.style={caixa,fill=azulclaro,draw=azul,text width=3.0cm},
+  fila/.style={draw=laranja,fill=laranjaclaro,rounded corners=1pt,font=\scriptsize\ttfamily,inner sep=3pt}]
+  \node[tarefa] (s) {\textbf{tarefaSensor}\\\small núcleo 1 · prio 3\\100 Hz};
+  \node[tarefa,right=2.2cm of s] (a) {\textbf{tarefaAlarme}\\\small núcleo 1 · prio 2};
+  \node[tarefa,below=1.6cm of a] (m) {\textbf{tarefaMqtt}\\\small núcleo 0 · prio 1};
+  \node[caixa,fill=white,draw=cinza,text width=3.0cm,left=2.2cm of m] (l) {\textbf{loop()}\\\small núcleo 1 · prio 1\\comandos do Serial};
+  \draw[seta] (s) -- node[fila,above]{filaAmostras (20)} (a);
+  \draw[seta] ([xshift=-6mm]a.south) -- node[fila,left]{filaDados (1)} ([xshift=-6mm]m.north);
+  \draw[seta] ([xshift=0mm]a.south) -- node[fila,right,pos=0.3]{filaEventos (16)} ([xshift=0mm]m.north);
+  \draw[seta] ([xshift=8mm]m.north) -- node[fila,right,pos=0.7]{filaLimiar (1)} ([xshift=8mm]a.south);
+  \draw[seta,dashed] (l) -- node[below,font=\scriptsize]{teste / limiar} (s);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Prioridade} maior = o FreeRTOS atende primeiro. O sensor (3) nunca espera o alarme (2).
+  \item \textbf{Núcleo}: o ESP32 tem dois. Rede no 0, tempo real no 1.
+  \item O número entre parênteses é quantas mensagens cabem em cada fila.
+\end{itemize}
+
+% =====================================================================
+\section{Bibliotecas e os nossos arquivos (linhas 24--35)}
+
+\codigo{\INO}{24}{35}
+
+\begin{itemize}
+  \item \cmd{WiFi.h} / \cmd{WiFiClientSecure.h}: rede e TLS (vêm com o core do ESP32).
+  \item \cmd{PubSubClient.h}: o cliente MQTT (a única biblioteca externa).
+  \item \cmd{Preferences.h}: grava na NVS, a memória que sobrevive ao reset.
+  \item \cmd{Wire.h}: o barramento I\textsuperscript{2}C do sensor.
+  \item \cmd{time.h} / \cmd{sys/time.h}: hora do NTP.
+  \item Com aspas: os três arquivos do projeto.
+\end{itemize}
+
+% =====================================================================
+\section{Pinos e tempos (linhas 37--57)}
+
+\codigo{\INO}{37}{57}
+
+\begin{itemize}
+  \item \cmd{constexpr}: uma constante que o compilador conhece; não ocupa RAM e não pode ser
+        alterada sem querer (melhor que \cmd{\#define} para números).
+  \item \cmd{\#ifndef BUZZER\_PASSIVO}: se ninguém definiu, vale 0 (buzzer \emph{ativo}, que só
+        precisa de liga/desliga). Se o buzzer comprado for \emph{passivo}, basta definir 1: o
+        código passa a gerar uma onda de 2,7 kHz.
+  \item 100 Hz de amostragem, 10 Hz de publicação: o painel não precisa de 100 mensagens por
+        segundo, e o broker do professor tem limites.
+\end{itemize}
+
+% =====================================================================
+\section{As mensagens entre tarefas (linhas 59--92)}
+
+\codigo{\INO}{59}{92}
+
+\begin{itemize}
+  \item \cmd{struct Amostra}: o que o sensor manda ao alarme (3 eixos e o instante).
+  \item \cmd{struct EventoMsg}: o que o alarme manda ao MQTT: alarme, fim de alarme ou
+        confirmação de limiar.
+  \item \cmd{QueueHandle\_t}: o ``endereço'' de cada fila, criada no \cmd{setup()}.
+  \item \cmd{volatile}: avisa o compilador que a variável muda ``por fora'' (outra tarefa), para
+        ele não guardar uma cópia velha num registrador. Essas variáveis servem só para
+        \emph{mostrar} o estado no comando \cmd{estado} --- nenhuma decisão depende delas.
+\end{itemize}
+
+% =====================================================================
+\section{Hora e fila de eventos (linhas 94--115)}
+
+\codigo{\INO}{94}{115}
+
+\begin{itemize}
+  \item \cmd{relogioSincronizado()}: antes do NTP, o relógio do ESP32 começa em 1970. Se a hora
+        for maior que nov/2023, o NTP já respondeu.
+  \item \cmd{agoraMs()}: milissegundos desde 1970 (formato do JavaScript, que o Node-RED entende).
+        Sem NTP, devolve \cmd{millis()} --- por isso um \cmd{"ts":5898} no início (W-07).
+  \item \cmd{enviarEvento()}: se a fila de 16 eventos encher (muito tempo sem rede), joga fora o
+        \emph{mais antigo}: o alarme mais recente é o que importa.
+\end{itemize}
+
+% =====================================================================
+\section{Calibração (linhas 117--152)}
+
+\codigo{\INO}{117}{152}
+
+Com a placa parada e deitada, o sensor deveria marcar $(0,\,0,\,1)$ g. Na prática cada
+chip tem um pequeno erro (\emph{offset}). A calibração mede 200 amostras (2 s), calcula a
+média e guarda a diferença para descontar depois. Duas proteções:
+
+\begin{itemize}
+  \item \textbf{Desvio maior que 0,05 g}: a placa está mexendo; a média seria lixo.
+  \item \textbf{$|z| < 0{,}8$ g}: a placa não está deitada; ``corrigir'' para 1 g estragaria
+        a leitura.
+\end{itemize}
+
+\begin{viu}[O que o Wokwi mostrou]
+Com os sliders no padrão: \cmd{offsets 0.000} (o sensor virtual é perfeito). Com os sliders
+em zero: \cmd{placa nao esta deitada (z = -0.05 g); sem calibracao} --- a proteção funcionou.
+\end{viu}
+
+% =====================================================================
+\section{tarefaSensor: 100 Hz exatos (linhas 154--172)}
+
+\codigo{\INO}{154}{172}
+
+\begin{itemize}
+  \item \cmd{vTaskDelayUntil(\&proximo, 10 ms)} acorda a tarefa a cada 10 ms \emph{contados a
+        partir do horário marcado}, e não de quando ela terminou. Com \cmd{delay(10)} o
+        período seria 10 ms + o tempo de ler o sensor, e a taxa ficaria abaixo de 100 Hz.
+  \item Se a leitura I\textsuperscript{2}C falhar, a amostra é pulada (e contada em
+        \cmd{erros\_i2c}).
+  \item O comando \cmd{teste} injeta um meio-seno de +4 g em 5 amostras (50 ms) --- o mesmo
+        impacto dos testes no PC. Assim dá para testar o alarme sem bater na placa.
+  \item \cmd{xQueueSend(..., 0)}: não espera; se a fila estiver cheia, conta como amostra
+        perdida (deveria ser sempre 0 --- e foi, no W-04).
+\end{itemize}
+
+\begin{analogia}
+\cmd{delay(10)} é ``depois de terminar, espere 10 minutos''; \cmd{vTaskDelayUntil} é ``acorde
+às 10h00, 10h10, 10h20\ldots''. No primeiro, o atraso de cada tarefa vai se acumulando.
+\end{analogia}
+
+% =====================================================================
+\section{tarefaAlarme: detecção, LED e buzzer (linhas 177--237)}
+
+\subsection{Preparação}
+\codigo{\INO}{177}{197}
+
+\begin{itemize}
+  \item \cmd{buzzer()}: a mesma função serve para os dois tipos de buzzer (veja a seção 3).
+  \item \cmd{prefs.getFloat("limiar", 2.5)}: lê da NVS o limiar salvo; se não houver, usa 2,5 g.
+  \item \cmd{xQueueReceive(..., 100 ms)}: a tarefa \emph{dorme} até chegar uma amostra. Não gasta
+        processador esperando.
+\end{itemize}
+
+\subsection{Cada amostra}
+\codigo{\INO}{198}{237}
+
+\begin{enumerate}
+  \item \textbf{Limiar novo?} Se o painel mandou, o detector valida (faixa 1,2--8 g, rejeita
+        \cmd{NaN}). Só grava na NVS se o valor mudou: a memória flash aguenta um número
+        limitado de gravações. Em qualquer caso, manda um \cmd{ACK} dizendo se aceitou.
+  \item \textbf{Detecção}: \cmd{det.atualizar()} devolve o evento (disparou, fim, rearmou), que
+        vira mensagem para o MQTT.
+  \item \textbf{Saídas}: LED vermelho = alarme ativo; buzzer bipando 200/200 ms; botão silencia
+        só o buzzer (o LED continua); LED verde = armado (estado NORMAL).
+  \item \textbf{1 de cada 10 amostras} vai para a \cmd{filaDados}, de tamanho 1, com
+        \cmd{xQueueOverwrite}: o MQTT sempre pega a leitura \emph{mais recente}.
+\end{enumerate}
+
+\begin{projeto}[Por que filas e não um mutex para o limiar]
+O plano original previa um mutex protegendo o limiar. Com a \cmd{filaLimiar}, só a
+\cmd{tarefaAlarme} mexe no detector --- não existe acesso simultâneo para proteger. É mais
+simples e não tem risco de \emph{deadlock}.
+\end{projeto}
+
+% =====================================================================
+\section{MQTT: recebendo o limiar (linhas 239--274)}
+
+\codigo{\INO}{239}{274}
+
+\begin{itemize}
+  \item \cmd{\#if MODO\_WOKWI}: o \emph{pré-processador} escolhe uma das duas linhas antes de
+        compilar. No Wokwi, \cmd{WiFiClient}; na placa, \cmd{WiFiClientSecure} (TLS).
+  \item \cmd{republicarEstado}: a correção do defeito W-09 (estado retido desatualizado).
+  \item \cmd{aoReceber()}: chamada pela PubSubClient quando chega mensagem num tópico assinado.
+        A conversão é \textbf{estrita}: \cmd{strtof} devolve onde parou de ler; se sobrou
+        texto (\cmd{"2.5x"}) ou não leu nada (\cmd{"abc"}), vira \cmd{NaN} e é rejeitado.
+        Vírgula vira ponto, para aceitar \cmd{"2,5"}.
+\end{itemize}
+
+% =====================================================================
+\section{MQTT: publicando eventos (linhas 276--298)}
+
+\codigo{\INO}{276}{298}
+
+O JSON é montado com \cmd{snprintf}, que nunca escreve além do tamanho do vetor. Todos os
+eventos são \textbf{retidos}: quem abrir o painel depois vê o último alarme e o último
+limiar confirmado.
+
+% =====================================================================
+\section{MQTT: conectar (linhas 300--317)}
+
+\codigo{\INO}{300}{317}
+
+\begin{itemize}
+  \item Os quatro últimos argumentos do \cmd{connect} são o \textbf{LWT}: tópico de status,
+        QoS 1, retido, mensagem \cmd{offline}. O broker guarda esse ``testamento'' e o publica
+        sozinho se a placa sumir.
+  \item Logo depois de conectar: publica \cmd{online} (retido) por cima do \cmd{offline} e assina
+        o limiar --- o valor retido do painel chega imediatamente.
+  \item \cmd{mqtt.state()}: o motivo da falha (tabela do PDF \emph{Broker seguro}, seção 6).
+\end{itemize}
+
+% =====================================================================
+\section{tarefaMqtt (linhas 319--402)}
+
+\subsection{Preparação}
+\codigo{\INO}{319}{347}
+
+\begin{itemize}
+  \item \cmd{clientId}: no Wokwi, aleatório (todas as placas simuladas têm o mesmo MAC); na
+        placa, o final do MAC.
+  \item \cmd{setCACert(CA\_CERT)}: o certificado da \emph{nossa} CA, do \cmd{config.h}.
+  \item \cmd{setBufferSize(512)}: o padrão (256 bytes) é pequeno para tópico + JSON.
+  \item \cmd{setKeepAlive(15)}: sem notícias por 22,5 s, o broker considera a placa caída.
+\end{itemize}
+
+\subsection{O laço}
+\codigo{\INO}{348}{402}
+
+\begin{enumerate}
+  \item \textbf{Wi-Fi}: \cmd{setAutoReconnect} cuida da reconexão; o código só avisa mudanças.
+  \item \textbf{NTP}: pedido uma vez, quando a rede sobe (fuso UTC$-$3).
+  \item \textbf{MQTT com \emph{backoff}}: se falhar, a próxima tentativa espera o dobro (1, 2,
+        4, 8, 16, 30 s). Não martela o broker e, como é só uma comparação de tempo, não trava.
+  \item \textbf{LED azul}: aceso = MQTT ok; piscando = só Wi-Fi.
+  \item \textbf{Eventos}: \cmd{xQueuePeek} (olha sem tirar) $\to$ publica $\to$ só então
+        \cmd{xQueueReceive} (tira). Se a publicação falhar, o evento continua na fila.
+  \item \textbf{Estado atual} depois da fila vazia (W-09), e por fim os dados a 10 Hz.
+\end{enumerate}
+
+\begin{banca}
+``O que acontece com um alarme se o Wi-Fi cair?'' --- O LED e o buzzer funcionam
+normalmente (outra tarefa, outro núcleo). O evento fica na \cmd{filaEventos} e é publicado
+quando a conexão voltar; o painel vê \cmd{offline} pelo LWT enquanto isso (W-10, W-11).
+\end{banca}
+
+% =====================================================================
+\section{setup() (linhas 404--451)}
+
+\codigo{\INO}{404}{451}
+
+\begin{itemize}
+  \item \cmd{INPUT\_PULLUP}: liga um resistor interno ao 3,3 V; o botão liga o pino ao GND.
+        Solto = \cmd{HIGH}, apertado = \cmd{LOW}.
+  \item \cmd{Wire.begin(21, 22)} a 400 kHz (\emph{fast mode}): uma leitura de 6 bytes leva
+        ${\approx}0{,}2$ ms, folgado para 100 Hz.
+  \item Sem sensor não existe alarme: o \cmd{while} insiste a cada 1 s, piscando o LED vermelho e
+        explicando o que conferir.
+  \item \cmd{xTaskCreatePinnedToCore}: cria cada tarefa com nome, tamanho da pilha (memória
+        própria), prioridade e núcleo. A do MQTT tem 10 KB porque o TLS usa bastante pilha.
+\end{itemize}
+
+% =====================================================================
+\section{loop(): comandos do Monitor Serial (linhas 453--483)}
+
+\codigo{\INO}{453}{483}
+
+O \cmd{loop()} também é uma tarefa (núcleo 1, prioridade baixa). Ele junta os caracteres
+até o Enter e interpreta: \cmd{ajuda}, \cmd{estado}, \cmd{limiar X} (usa a mesma
+\cmd{filaLimiar} do painel, então passa pela mesma validação) e \cmd{teste}.
+
+\end{document}

@@ -1,0 +1,136 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- config.h}
+\input{../estilo}
+\newcommand{\CFG}{\FW config.example.h}
+\newcommand{\GER}{../../../broker_local/gerar_config.ps1}
+
+\begin{document}
+\capa{config.h}{Configurações, perfis e segredos}%
+{Modelo: \cmd{firmware/alarme\_iot/config.example.h} (no git). O \cmd{config.h} de verdade
+é \textbf{gerado} por \cmd{broker\_local/gerar\_config.ps1} e fica fora do git.}
+
+\tableofcontents
+
+% =====================================================================
+\section{Por que separar a configuração do código}
+
+O mesmo firmware precisa rodar em três situações: no Wokwi (broker público), com o nosso
+broker no PC (perfil \cmd{local}) e com o broker do professor (perfil \cmd{turma}). O que
+muda entre elas --- endereço, porta, usuário, senha, certificado e tópicos --- fica num
+arquivo só, o \cmd{config.h}. O código (\cmd{sketch.ino}) não muda.
+
+Além disso, o \cmd{config.h} tem \textbf{senhas}: não pode ir para o GitHub, nem para slides
+ou prints. Por isso existem dois arquivos:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+ & \cmd{config.example.h} & \cmd{config.h} \\
+\midrule
+Conteúdo & valores de exemplo & valores reais \\
+Git & \textbf{versionado} (é o modelo) & \textbf{ignorado} (\cmd{.gitignore}) \\
+Quem cria & escrito à mão, uma vez & gerado pelo script a partir do perfil \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+É o mesmo padrão do professor no projeto \cmd{esp32\_mqtt\_vps}.
+
+% =====================================================================
+\section{O modelo, linha a linha}
+
+\codigo{\CFG}{1}{40}
+
+\subsection*{\#define e o pré-processador}
+
+Antes de compilar, o \textbf{pré-processador} do C/C++ faz substituições de texto:
+\cmd{\#define MQTT\_PORTA 8883} troca toda ocorrência de \cmd{MQTT\_PORTA} por \cmd{8883}. É assim
+que o \cmd{sketch.ino} usa valores que só o \cmd{config.h} conhece.
+
+O \cmd{\#define MODO\_WOKWI} vai além: o \cmd{sketch.ino} tem trechos
+\cmd{\#if MODO\_WOKWI \ldots \#else \ldots \#endif}, e o pré-processador \emph{apaga} o trecho
+que não vale antes de o compilador ver o código. No modo Wokwi, o código do TLS nem chega a
+ser compilado --- por isso a versão Wokwi ocupa menos flash (74\% contra 80\%).
+
+\subsection*{\#pragma once}
+
+Garante que o arquivo seja incluído uma vez só, mesmo que dois arquivos façam
+\cmd{\#include "config.h"}.
+
+\subsection*{O certificado em \texttt{R"EOF( \ldots{} )EOF"}}
+
+É um \emph{raw string literal} do C++: tudo entre \cmd{R"EOF(} e \cmd{)EOF"} entra no texto
+\textbf{exatamente como está}, com as quebras de linha, sem precisar escapar nada. Perfeito
+para colar o conteúdo do \cmd{ca.crt}. O \cmd{ca.crt} é \textbf{público} (só serve para
+conferir o servidor), então não é problema ele estar no firmware.
+
+% =====================================================================
+\section{De onde vêm os valores: o gerador}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.0cm,
+  arq/.style={caixa,fill=azulclaro,draw=azul,text width=3.2cm,font=\small}]
+  \node[arq] (pa) {\cmd{perfil-ativo.txt}\\\scriptsize ``local'' ou ``turma''};
+  \node[arq,below=of pa] (pj) {\cmd{perfis\textbackslash local\textbackslash perfil.json}\\\scriptsize host, porta, usuários, tópicos};
+  \node[arq,below=of pj] (ca) {\cmd{ca.crt}};
+  \node[arq,below=of ca] (wf) {\cmd{wifi.json}\\\scriptsize rede 2,4 GHz};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3.0cm,right=1.6cm of pj] (g) {\textbf{gerar\_config.ps1}};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.6cm,right=1.2cm of g] (h) {\textbf{config.h}\\\scriptsize (fora do git)};
+  \node[caixa,fill=white,draw=cinza,text width=3.8cm,below=1.3cm of g] (wk) {\textbf{opção} \cmd{-Wokwi}\\\scriptsize broker público, sem senha,\\prefixo aleatório};
+  \foreach \n in {pa,pj,ca,wf} \draw[seta] (\n.east) -- (g.west);
+  \draw[seta] (g) -- (h);
+  \draw[seta,dashed] (wk) -- (g);
+  \node[font=\scriptsize,cinza,anchor=north west] at ([yshift=4mm]pa.north west) {\cmd{D:\textbackslash iot\textbackslash segredos\textbackslash}};
+\end{tikzpicture}
+\end{center}
+
+\subsection*{O modo Wokwi do gerador}
+\lstinputlisting[language={},firstline=20,lastline=36,firstnumber=20]{\GER}
+
+\begin{itemize}
+  \item \textbf{Prefixo aleatório} (ex.: \cmd{ufabc-db33092c}), criado uma vez e guardado: num
+        broker público qualquer um vê os tópicos, então eles precisam ser únicos.
+  \item \textbf{Usuário e senha vazios} e Wi-Fi \cmd{Wokwi-GUEST} (a rede virtual do simulador).
+\end{itemize}
+
+\subsection*{O modo placa real}
+\lstinputlisting[language={},firstline=37,lastline=55,firstnumber=37]{\GER}
+
+\begin{itemize}
+  \item Usa o usuário \cmd{esp32} do perfil (cada papel tem o seu; veja o PDF \emph{Broker seguro}).
+  \item \cmd{host\_esp32} e não \cmd{host}: o PC fala com o broker por \cmd{127.0.0.1}, mas a
+        placa precisa do IP do PC na rede (\cmd{192.168.1.7}).
+  \item Exige TLS: o firmware da placa real não conecta sem ele.
+\end{itemize}
+
+\subsection*{Escapar texto para C}
+\lstinputlisting[language={},firstline=18,lastline=18,firstnumber=18]{\GER}
+
+Se uma senha tiver \cmd{"} ou \cmd{\textbackslash}, colada direto quebraria o código C. A
+função \cmd{C} acrescenta a barra antes desses caracteres.
+
+% =====================================================================
+\section{Trocar de broker sem mexer no código}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Quero\ldots} & \textbf{Comando} \\
+\midrule
+testar no Wokwi & \cmd{wokwi\textbackslash preparar\_wokwi.ps1} (gera, confere que não há senha e copia) \\
+placa no nosso broker & \cmd{usar\_perfil.ps1 local} e \cmd{gerar\_config.ps1} \\
+placa no broker da turma & \cmd{usar\_perfil.ps1 turma} e \cmd{gerar\_config.ps1} \\
+compilar e gravar & \cmd{firmware\textbackslash compilar.ps1 -Porta COM5} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{banca}
+``Onde ficam as senhas do projeto?'' --- Em \cmd{D:\textbackslash iot\textbackslash segredos},
+fora da pasta do projeto e do git. O \cmd{config.h} é gerado a partir delas e também é
+ignorado pelo git. No repositório só existe o \cmd{config.example.h}, com valores de exemplo.
+\end{banca}
+
+\end{document}

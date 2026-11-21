@@ -1,0 +1,249 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- Visão geral}
+\input{../estilo}
+
+\begin{document}
+\capa{Visão geral da Fase 1}{Detecção, firmware, Wokwi e simulador}%
+{O que foi construído, por que foi feito assim e o que os testes provaram
+(\emph{Fase 1 --- Firmware v1, sem hardware}, no \texttt{PLANEJAMENTO.md}).}
+
+\begin{tcolorbox}[colback=white,colframe=cinza,boxrule=0.4pt,arc=2pt,title={Os outros PDFs desta pasta},fonttitle=\bfseries,coltitle=white,colbacktitle=cinza]
+\begin{tabular}{@{}ll@{}}
+\cmd{10\_wokwi\_geral} & como os arquivos do Wokwi se encaixam \\
+\cmd{11\_sketch\_ino} & o programa principal, trecho a trecho \\
+\cmd{12\_deteccao\_h} & a lógica de detecção e os seus testes \\
+\cmd{13\_mpu6050\_h} & o driver do sensor \\
+\cmd{14\_config\_h} & configurações, perfis e segredos \\
+\cmd{15\_diagram\_json} & o circuito do Wokwi \\
+\cmd{20\_simulador\_python} & o simulador da placa e os seus testes \\
+\end{tabular}
+\end{tcolorbox}
+
+\tableofcontents
+
+% =====================================================================
+\section{O que foi construído}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm} X}
+\toprule
+\textbf{Peça} & \textbf{Para que serve} \\
+\midrule
+\cmd{deteccao.h} & decide se houve impacto (filtro + máquina de estados). Mesmo arquivo no PC, no ESP32 e no simulador. \\
+\cmd{mpu6050.h} & conversa com o acelerômetro pelo barramento I\textsuperscript{2}C \\
+\cmd{alarme\_iot.ino} (os três em \cmd{firmware/alarme\_iot/}) & o programa da placa: três tarefas do FreeRTOS, Wi-Fi, MQTT com TLS, LED, buzzer \\
+\cmd{config.example.h} + \cmd{gerar\_config.ps1} & credenciais fora do código, geradas a partir do perfil ativo \\
+\cmd{wokwi/} & o circuito e os arquivos para simular a placa no navegador \\
+\cmd{simulador/sim\_mpu.py} & finge ser a placa no nosso broker com TLS, para montar o Node-RED antes de ter hardware \\
+\cmd{testes/} & os testes: 22 no PC (D), 12 no Wokwi (W), 7 do simulador (SIM) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{A escada de validação: do mais barato ao mais caro}
+
+O método do professor é provar uma coisa de cada vez, com evidência, e deixar a placa
+por último. Seguimos a mesma ideia:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.5cm] (a) {\textbf{1. PC}\\\small lógica com sinais sintéticos};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.5cm,right=of a] (b) {\textbf{2. Compilar}\\\small para o ESP32, sem avisos};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.5cm,right=of b] (c) {\textbf{3. Wokwi}\\\small placa simulada, MQTT público};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.5cm,right=of c] (d) {\textbf{4. Simulador}\\\small nosso broker, TLS e ACL};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.5cm,below=0.6cm of d] (e) {\textbf{5. Placa real}\\\small sexta, 27/11};
+  \draw[seta] (a)--(b); \draw[seta] (b)--(c); \draw[seta] (c)--(d); \draw[seta] (d)--(e);
+\end{tikzpicture}
+\end{center}
+
+Cada degrau só testa o que o anterior não conseguia: o PC não tem Wi-Fi; o Wokwi não
+alcança o nosso broker; o simulador não tem o sensor físico. Quando a placa chegar,
+sobra para testar só o que depende do hardware (fios, ruído real, firewall, TLS na placa).
+
+\begin{viu}[A mesma lógica deu o mesmo resultado nos três lugares]
+Impacto de teste (meio-seno de 50 ms, +4 g): pico de \textbf{4,30 g} no PC (teste D05),
+\textbf{4,29 g} no Wokwi (W-02) e \textbf{4,30 g} no simulador (SIM-03). A diferença de 0,01 g
+vem do ruído sintético, que é diferente em cada um.
+\end{viu}
+
+% =====================================================================
+\section{A arquitetura do firmware}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm and 1.1cm,
+  tarefa/.style={caixa,fill=azulclaro,draw=azul,text width=3.0cm},
+  fila/.style={draw=laranja,fill=laranjaclaro,rounded corners=1pt,font=\scriptsize\ttfamily,inner sep=3pt}]
+  \node[tarefa] (s) {\textbf{tarefaSensor}\\\small núcleo 1 · 100 Hz\\lê o MPU6050};
+  \node[tarefa,right=2.2cm of s] (a) {\textbf{tarefaAlarme}\\\small núcleo 1\\detecção, LED, buzzer};
+  \node[tarefa,below=1.6cm of a] (m) {\textbf{tarefaMqtt}\\\small núcleo 0\\Wi-Fi, TLS, MQTT};
+  \node[caixa,fill=white,draw=cinza,text width=2.4cm,left=2.2cm of m] (b) {broker MQTT\\\small (TLS 8883)};
+  \draw[seta] (s) -- node[fila,above]{filaAmostras} (a);
+  \draw[seta] ([xshift=-6mm]a.south) -- node[fila,left]{filaDados} ([xshift=-6mm]m.north);
+  \draw[seta] ([xshift=0mm]a.south) -- node[fila,right,pos=0.3]{filaEventos} ([xshift=0mm]m.north);
+  \draw[seta] ([xshift=8mm]m.north) -- node[fila,right,pos=0.7]{filaLimiar} ([xshift=8mm]a.south);
+  \draw[seta,<->] (m) -- (b);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Três tarefas} (programas que o FreeRTOS executa ``ao mesmo tempo'') e
+        \textbf{quatro filas} entre elas. Nenhuma tarefa mexe nas variáveis da outra: tudo
+        passa pelas filas, que o FreeRTOS já protege contra acesso simultâneo.
+  \item \textbf{O alarme não depende da rede}: sensor e alarme ficam no núcleo 1; Wi-Fi e
+        MQTT no núcleo 0. Uma conexão TLS que demora 2~s não atrasa a detecção.
+  \item \textbf{Nenhum alarme se perde}: se não houver rede, o evento fica na
+        \cmd{filaEventos} e sai quando a conexão volta (teste W-11).
+\end{itemize}
+
+\begin{analogia}
+Uma cozinha: o \emph{sensor} é quem recebe os pedidos sem parar; o \emph{alarme} é o
+cozinheiro que decide o que fazer; o \emph{MQTT} é o garçom que leva os pratos ao salão.
+Se o garçom demora (rede lenta), os pedidos esperam no balcão (a fila) --- mas a cozinha não
+para de funcionar.
+\end{analogia}
+
+% =====================================================================
+\section{Os conceitos novos desta fase}
+
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} X >{\raggedright\arraybackslash}p{2.6cm}}
+\toprule
+\textbf{Conceito} & \textbf{Em uma frase} & \textbf{Onde ver} \\
+\midrule
+Amostragem a 100 Hz & ler o sensor a cada 10 ms exatos (\cmd{vTaskDelayUntil}) & \cmd{11\_sketch\_ino} \\
+Filtro EMA & média que dá mais peso ao valor novo; tira ruído rápido & \cmd{12\_deteccao\_h} \\
+Máquina de estados & NORMAL, SUSPEITA, ALARME, ESPERA e as regras de troca & \cmd{12\_deteccao\_h} \\
+Histerese & dispara acima de 2,5 g, só desarma abaixo de 2,2 g: não ``pisca'' & \cmd{12\_deteccao\_h} \\
+Cooldown (espera) & 5 s sem novo alarme depois de um alarme & \cmd{12\_deteccao\_h} \\
+I\textsuperscript{2}C e registradores & como o ESP32 configura e lê o MPU6050 & \cmd{13\_mpu6050\_h} \\
+Tarefas, núcleos e filas & FreeRTOS: várias coisas ao mesmo tempo, com segurança & \cmd{11\_sketch\_ino} \\
+Reconexão com \emph{backoff} & tentar de novo em 1, 2, 4\ldots até 30 s, sem travar & \cmd{11\_sketch\_ino} \\
+LWT e retenção & o broker avisa \cmd{offline} sozinho; o último estado fica guardado & \cmd{11\_sketch\_ino} \\
+NVS & memória que sobrevive ao reset (guarda o limiar) & \cmd{11\_sketch\_ino} \\
+NTP & a hora certa pela internet, para o \cmd{ts} das mensagens & \cmd{11\_sketch\_ino} \\
+Pré-processador & \cmd{\#define}/\cmd{\#if}: um código, dois modos (Wokwi e placa) & \cmd{14\_config\_h} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{A detecção em gráficos (dados dos testes no PC)}
+
+\subsection*{Um impacto (teste D05)}
+
+O sinal bruto (cinza) tem o pico do impacto; o filtrado (azul) fica um pouco mais baixo e
+atrasado --- é o preço de tirar o ruído. O alarme dispara quando o filtrado passa 3
+amostras seguidas acima do limiar.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.95\textwidth,height=5.2cm,xmin=1950,xmax=2150,ymin=0,ymax=5.4,
+  xlabel={tempo (ms)},ylabel={$|a|$ (g)},grid=both,grid style={gray!15},
+  legend style={font=\scriptsize,at={(0.99,0.97)},anchor=north east},
+  every axis plot/.append style={thick}]
+  \addplot[cinza!70,mark=*,mark size=1.2pt] table[x=t_ms,y=mag_bruta,col sep=comma,restrict x to domain=1940:2160]{\DADOS deteccao_impacto.csv};
+  \addplot[azul,mark=*,mark size=1.2pt] table[x=t_ms,y=mag_filtrada,col sep=comma,restrict x to domain=1940:2160]{\DADOS deteccao_impacto.csv};
+  \addplot[vermelho,dashed] coordinates {(1950,2.5) (2150,2.5)};
+  \addplot[verde,dashed] coordinates {(1950,2.2) (2150,2.2)};
+  \draw[roxo,thick,-{Stealth}] (axis cs:2030,0.4) -- (axis cs:2030,1.0) node[pos=0,below,font=\scriptsize,align=center]{dispara\\(2030 ms)};
+  \legend{bruto,{filtrado (EMA, $\alpha=0{,}5$)},{limiar 2{,}5 g},{rearme 2{,}2 g}}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\subsection*{O ciclo completo do mesmo impacto}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.95\textwidth,height=4.6cm,xmin=0,xmax=12,ymin=-0.3,ymax=3.8,
+  xlabel={tempo (s)},ytick={0,1,2,3},yticklabels={NORMAL,SUSPEITA,ALARME,ESPERA},
+  yticklabel style={font=\scriptsize},grid=major,grid style={gray!15}]
+  \addplot[const plot,azul,very thick] table[x expr=\thisrow{t_ms}/1000,y=estado,col sep=comma,restrict x to domain=0:12000]{\DADOS deteccao_impacto.csv};
+  \node[font=\scriptsize,anchor=north,fill=white,inner sep=1pt] at (axis cs:3.5,1.85) {alarme local: 3 s};
+  \node[font=\scriptsize,anchor=south] at (axis cs:7.5,3.05) {espera: 5 s};
+  \node[font=\scriptsize,anchor=south west] at (axis cs:2.05,0.05) {impacto em 2 s};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\subsection*{Vibração em cima do limiar (teste D08)}
+
+Sinal oscilando entre 2,3 e 2,7 g. \textbf{Com histerese}, o alarme dispara uma vez e fica
+ligado (o sinal nunca desce de 2,2 g). \textbf{Sem histerese} seriam 3 disparos em 20 s: o
+painel e o Telegram receberiam alarmes repetidos do mesmo evento.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.95\textwidth,height=4.6cm,xmin=0,xmax=1000,ymin=1.9,ymax=2.9,
+  xlabel={tempo (ms)},ylabel={$|a|$ (g)},grid=both,grid style={gray!15},
+  legend style={font=\scriptsize,at={(0.99,0.03)},anchor=south east}]
+  \addplot[azul,thick] table[x=t_ms,y=mag_filtrada,col sep=comma,restrict x to domain=0:1000]{\DADOS deteccao_vibracao.csv};
+  \addplot[vermelho,dashed,thick] coordinates {(0,2.5) (1000,2.5)};
+  \addplot[verde,dashed,thick] coordinates {(0,2.2) (1000,2.2)};
+  \legend{$|a|$ filtrada,limiar,rearme (nunca alcançado)}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\subsection*{Sensibilidade: o menor impacto que o detector percebe}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.75\textwidth,height=4.6cm,xmin=1.8,xmax=6.2,ymin=0,ymax=80,
+  xlabel={pico somado à gravidade (g)},ylabel={duração mínima (ms)},grid=both,grid style={gray!15}]
+  \addplot[azul,thick,mark=*] table[x=pico_g,y=duracao_min_ms,col sep=comma,
+    restrict y to domain=0:1000]{\DADOS deteccao_sensibilidade.csv};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+Pancadas fortes são detectadas mesmo curtas (20 ms a 5 g); pancadas fracas precisam durar
+mais. Com 1,5 g a soma dá exatamente 2,5 g, que \emph{não passa} do limiar --- é o esperado.
+
+\begin{projeto}[Esses números são um ponto de partida]
+Os sinais são \textbf{modelos}. Na Fase 3, com o MPU6050 real, vamos gravar batidas de
+verdade e reajustar limiar, $N$ e $\alpha$. Os mesmos testes vão conferir que o ajuste não
+quebrou nada.
+\end{projeto}
+
+% =====================================================================
+\section{Defeitos encontrados e lições}
+
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} X X}
+\toprule
+\textbf{O que aconteceu} & \textbf{Causa} & \textbf{O que fizemos} \\
+\midrule
+Painel mostrando \cmd{ALARME} de 16 min atrás (W-09) & o \cmd{NORMAL} ficou na fila durante uma reconexão e a simulação parou; o tópico é \emph{retido} & a cada (re)conexão a placa republica o estado atual \\
+Quedas \cmd{-3} no Wokwi (W-12) & simulação pausada para prints por mais que 1,5 × keepalive (22,5 s) & nada: é o keepalive e o LWT funcionando \\
+Todas as placas do Wokwi com o mesmo MAC & o Client ID vinha do MAC & sufixo aleatório no modo Wokwi \\
+JSON sem aspas pelo PowerShell (Fase 1) & defeito do PowerShell 5.1 & escapar com \cmd{\textbackslash"}; o firmware não é afetado \\
+Limiar baixo nunca rearmaria & com $L=1{,}2$ g, $L-H=0{,}9$ g fica abaixo do repouso (1 g) & histerese limitada automaticamente (D10) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{banca}
+``Por que o alarme fica ligado 3 segundos se o impacto dura 50 ms?'' --- Porque o alarme
+local precisa ser percebido por uma pessoa: um LED que acende por 50 ms passa despercebido.
+A detecção é rápida (30 ms); a \emph{sinalização} é que dura no mínimo 3 s.
+\end{banca}
+
+\begin{banca}
+``Por que três tarefas e não tudo no \cmd{loop()}?'' --- Porque a conexão TLS e as
+reconexões podem travar por segundos. Com tarefas separadas em núcleos diferentes, a
+amostragem continua a 100 Hz exatos e o alarme local funciona mesmo sem rede.
+\end{banca}
+
+% =====================================================================
+\section{Próximo passo}
+
+Fase 2 do plano: o \textbf{Node-RED} (painel com gráfico, indicador de alarme, histórico,
+slider do limiar com confirmação, aviso de placa offline) e o \textbf{Telegram}, usando o
+simulador como fonte de dados até a placa chegar.
+
+\end{document}

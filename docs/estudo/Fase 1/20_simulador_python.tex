@@ -1,0 +1,197 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- Simulador em Python}
+\input{../estilo}
+\newcommand{\PY}{\SIM sim_mpu.py}
+\newcommand{\DC}{\SIM deteccao_c.cpp}
+
+\begin{document}
+\capa{O simulador da placa}{sim\_mpu.py, a DLL da detecção e os testes SIM-01 a SIM-07}%
+{Arquivos reais: \cmd{simulador/sim\_mpu.py} e \cmd{simulador/deteccao\_c.cpp}.
+Registro dos testes: \cmd{testes/simulador/REGISTRO\_SIMULADOR.md}.}
+
+\tableofcontents
+
+% =====================================================================
+\section{Para que serve}
+
+A placa chega na sexta, mas o painel Node-RED (Fase 2) precisa de dados \emph{agora}. O
+Wokwi publica num broker público, sem TLS. O simulador preenche essa lacuna: \textbf{finge
+ser a placa} no \textbf{nosso} broker, com TLS, login e ACL --- exatamente o caminho que a
+placa real vai usar.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 2.3cm]
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3.2cm] (sim) {\textbf{sim\_mpu.py}\\\small usuário \cmd{simulador}};
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.8cm,right=of sim] (b) {\textbf{broker local}\\\small TLS 8883 + ACL};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3.0cm,right=of b] (p) {\textbf{Node-RED}\\\small usuário \cmd{painel}};
+  \draw[seta] ([yshift=2mm]sim.east) -- node[above,font=\scriptsize]{dados, alarme} ([yshift=2mm]b.west);
+  \draw[seta] ([yshift=-2mm]b.west) -- node[below,font=\scriptsize]{limiar} ([yshift=-2mm]sim.east);
+  \draw[seta] ([yshift=2mm]b.east) -- ([yshift=2mm]p.west);
+  \draw[seta] ([yshift=-2mm]p.west) -- ([yshift=-2mm]b.east);
+\end{tikzpicture}
+\end{center}
+
+Quando a placa chegar, troca-se o simulador pela placa e o painel nem percebe: os tópicos e
+o formato das mensagens são os mesmos.
+
+% =====================================================================
+\section{A mesma detecção do firmware, via DLL}
+
+Reescrever a detecção em Python criaria \textbf{duas} implementações --- e mais cedo ou mais
+tarde elas iriam divergir. Em vez disso, o simulador usa a própria \cmd{deteccao.h}:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.25cm,
+  a/.style={caixa,fill=azulclaro,draw=azul,text width=2.5cm,font=\small}]
+  \node[a] (h) {\cmd{deteccao.h}\\\scriptsize (firmware)};
+  \node[a,right=of h] (c) {\cmd{deteccao\_c.cpp}\\\scriptsize funções em C};
+  \node[a,right=of c,fill=laranjaclaro,draw=laranja] (d) {\cmd{deteccao.dll}\\\scriptsize compilada pelo zig};
+  \node[a,right=of d,fill=verdeclaro,draw=verde] (p) {\cmd{sim\_mpu.py}\\\scriptsize via \cmd{ctypes}};
+  \draw[seta] (h)--node[above,font=\scriptsize]{\#include}(c); \draw[seta] (c)--(d); \draw[seta] (d)--(p);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{A ponte em C (\texttt{deteccao\_c.cpp})}
+\codigo{\DC}{6}{31}
+
+O Python não entende classes de C++, mas sabe chamar \textbf{funções em C} de uma DLL.
+\cmd{extern "C"} desliga o ``enfeite'' que o C++ põe nos nomes das funções;
+\cmd{\_\_declspec(dllexport)} as torna visíveis de fora da DLL. O objeto \cmd{Detector} vira um
+ponteiro opaco (\cmd{void*}) que o Python só guarda e devolve.
+
+\subsection*{Carregando a DLL no Python (linhas 47--81)}
+\codigopy{\PY}{47}{81}
+
+\begin{itemize}
+  \item Compila a DLL \textbf{só se} ela não existe ou se a \cmd{deteccao.h} mudou (compara as
+        datas dos arquivos). Mudou o firmware? O simulador acompanha sozinho.
+  \item \cmd{restype}/\cmd{argtypes}: dizem ao \cmd{ctypes} os tipos de cada função. Sem
+        isso, ele assume \cmd{int} (32 bits) e \textbf{cortaria o ponteiro de 64 bits ao meio}.
+\end{itemize}
+
+\begin{viu}[A prova de que é a mesma lógica]
+Impacto de +4 g por 50 ms: pico de \textbf{4,30 g} no simulador, \textbf{4,30 g} no teste do PC
+(D05) e \textbf{4,29 g} no Wokwi.
+\end{viu}
+
+% =====================================================================
+\section{Perfil, constantes e início (linhas 22--44 e 84--124)}
+
+\codigopy{\PY}{38}{44}
+\codigopy{\PY}{84}{124}
+
+\begin{itemize}
+  \item \cmd{ler\_perfil}: lê o \cmd{perfil-ativo.txt} e o \cmd{perfil.json} em
+        \cmd{D:\textbackslash iot\textbackslash segredos} --- o mesmo mecanismo do firmware.
+        Trocar para o broker da turma é \cmd{usar\_perfil.ps1 turma}.
+  \item \textbf{paho-mqtt}: \cmd{tls\_set(ca\_certs=...)} liga o TLS conferindo a nossa CA;
+        \cmd{will\_set} é o LWT; \cmd{reconnect\_delay\_set(1, 30)} é o mesmo backoff do firmware.
+  \item \textbf{Client ID} \cmd{sim-eq01-} + 6 caracteres aleatórios: dois simuladores abertos
+        não se derrubam.
+  \item \cmd{queue.Queue}: as mesmas filas do firmware, agora entre \emph{threads} do Python.
+\end{itemize}
+
+% =====================================================================
+\section{Callbacks do MQTT (linhas 126--150)}
+
+\codigopy{\PY}{126}{150}
+
+O \cmd{loop\_start()} do paho cria uma \textbf{thread} que cuida da rede e chama estas funções
+quando algo acontece. Elas são curtas de propósito: só registram o fato e passam adiante
+(o limiar vai para a fila \cmd{pedidos\_limiar}); quem decide é o laço principal. É a mesma
+ideia do \cmd{aoReceber} do firmware --- inclusive a conversão: texto inválido vira \cmd{NaN}
+e é rejeitado pela \cmd{deteccao.h}.
+
+% =====================================================================
+\section{A fila de eventos (linhas 152--173)}
+
+\codigopy{\PY}{152}{173}
+
+\begin{itemize}
+  \item Eventos (alarme, fim, ack) entram numa lista e só saem depois de publicados --- se a
+        conexão cair, ficam guardados.
+  \item \cmd{threading.Lock}: a lista é mexida por duas threads; o \emph{lock} garante que uma
+        não altere enquanto a outra lê.
+  \item \cmd{republicar}: depois de esvaziar a fila, publica o estado atual (a correção do
+        defeito W-09, igual ao firmware).
+\end{itemize}
+
+% =====================================================================
+\section{O laço de 100 Hz (linhas 199--274)}
+
+\subsection*{Preparação e agenda}
+\codigopy{\PY}{199}{223}
+
+O Windows não garante \cmd{sleep} preciso. Em vez de ``dormir 10 ms'' (que acumularia
+atraso, como o \cmd{delay} do Arduino), o simulador calcula \textbf{quando} a amostra $n$
+deveria acontecer --- $t_0 + n/100$ --- e dorme só o que falta. É a mesma ideia do
+\cmd{vTaskDelayUntil}.
+
+\subsection*{O sinal simulado}
+\codigopy{\PY}{225}{243}
+
+\begin{itemize}
+  \item \textbf{Repouso}: gravidade no Z, ruído gaussiano de 0,02 g e uma inclinação lenta
+        (0,05 Hz) --- a placa ``respirando'' para o gráfico não ficar reto.
+  \item \textbf{Vibração} (\cmd{v}): +1,5 g com oscilação de 0,2 g a 5 Hz: fica em cima do
+        limiar, para testar a histerese no painel.
+  \item \textbf{Impacto} (\cmd{i}): o mesmo meio-seno de 50 ms dos testes. A rajada (\cmd{r})
+        enfileira 3 impactos separados por 300 ms --- o cooldown deve gerar um único alarme.
+  \item \textbf{Aleatório} (\cmd{--aleatorio 30}): intervalos com distribuição exponencial
+        (média de 30 s) e picos entre 2 e 5 g --- bom para deixar o painel rodando sozinho.
+\end{itemize}
+
+\subsection*{Detecção e publicação}
+\codigopy{\PY}{245}{274}
+
+Limiar pedido $\to$ validado pela DLL $\to$ \cmd{ack}. Amostra $\to$ \cmd{det\_atualizar} $\to$
+evento vira mensagem. Uma amostra em cada dez é publicada em \cmd{accel/xyz} (10 Hz).
+
+\subsection*{Saída limpa}
+\codigopy{\PY}{276}{284}
+
+O LWT só é publicado pelo broker numa queda \emph{inesperada}. Saindo de propósito (\cmd{q}
+ou \cmd{--duracao}), o próprio simulador publica \cmd{offline} antes de desconectar.
+
+% =====================================================================
+\section{Os testes (SIM-01 a SIM-07)}
+
+Cada teste rodou com o broker local e um \cmd{mosquitto\_sub} fazendo o papel do painel
+(usuário \cmd{painel}, assinando \cmd{sensor/eq01/\#}).
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{\#} & \textbf{O que prova} & \textbf{Obtido} \\
+\midrule
+SIM-01 & conecta com TLS e login & \cmd{conectado a 127.0.0.1:8883 como sim-eq01-a3c38c}; \cmd{status online} \\
+SIM-02 & 10 Hz de dados & 140 mensagens em 14 s \\
+SIM-03 & detecção igual ao firmware & pico 4,30 g; \cmd{ALARME} e, 3 s depois, \cmd{NORMAL} \\
+SIM-04 & estado republicado ao conectar & \cmd{\{"estado":"NORMAL",...,"n":0\}} logo na conexão \\
+SIM-05 & limiar \cmd{3.0} / \cmd{abc} / \cmd{2.5} & ack \cmd{aceito:true} / \cmd{false} (mantém 3,0) / \cmd{true} \\
+SIM-06 & a ACL do papel \cmd{simulador} cobre tudo & nenhum \cmd{Denied} no log do broker \\
+SIM-07 & saída limpa & o painel recebeu \cmd{status offline} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Como os testes foram feitos (para repetir)}
+
+\begin{enumerate}
+  \item Janela 1: \cmd{broker\_local\textbackslash iniciar\_broker\_local.ps1}.
+  \item Janela 2 (painel): \cmd{mosquitto\_sub} com o usuário \cmd{painel} em \cmd{sensor/eq01/\#}
+        (comandos no PDF \emph{Broker seguro}).
+  \item Janela 3: \cmd{simulador\textbackslash rodar\_simulador.ps1 --duracao 14 --impacto-em 3}.
+  \item Limiar: com o simulador rodando, publicar em \cmd{config/eq01/threshold} com o usuário
+        \cmd{painel} (\cmd{3.0} com \cmd{-r}, depois \cmd{abc}, depois \cmd{2.5} com \cmd{-r}).
+\end{enumerate}
+
+\begin{banca}
+``Como vocês testaram o painel sem a placa?'' --- Com um simulador que publica no mesmo
+broker, com TLS e ACL, os mesmos tópicos e o mesmo JSON. E a detecção do simulador não é
+uma cópia: é a \cmd{deteccao.h} do firmware compilada numa DLL --- o mesmo impacto dá o
+mesmo pico (4,30 g) no PC, no Wokwi e no simulador.
+\end{banca}
+
+\end{document}

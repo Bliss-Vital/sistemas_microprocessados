@@ -1,0 +1,106 @@
+% =====================================================================
+% estilo.tex - estilo comum dos PDFs de estudo (docs/estudo/Fase N/)
+% Uso:  \documentclass[11pt,a4paper]{article}
+%       \newcommand{\cabecalho}{Titulo curto}
+%       \input{../estilo}
+% =====================================================================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- cores ----------
+\definecolor{azul}{HTML}{1F5FA8}
+\definecolor{azulclaro}{HTML}{E8F0FA}
+\definecolor{verde}{HTML}{2E7D32}
+\definecolor{verdeclaro}{HTML}{E8F5E9}
+\definecolor{laranja}{HTML}{C45A00}
+\definecolor{laranjaclaro}{HTML}{FFF3E0}
+\definecolor{cinza}{HTML}{555555}
+\definecolor{cinzaclaro}{HTML}{F6F6F6}
+\definecolor{vermelho}{HTML}{B71C1C}
+\definecolor{roxo}{HTML}{6A1B9A}
+
+% ---------- caixas ----------
+\tcbset{before upper=\raggedright}
+\newtcolorbox{viu}[1][O que os testes mostraram]{enhanced,breakable,colback=verdeclaro,colframe=verde,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{analogia}{enhanced,breakable,colback=laranjaclaro,colframe=laranja,
+  fonttitle=\bfseries,title={Analogia},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{projeto}[1][No nosso projeto]{enhanced,breakable,colback=azulclaro,colframe=azul,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{banca}{enhanced,breakable,colback=white,colframe=roxo,
+  fonttitle=\bfseries,title={Pergunta provável da banca},boxrule=0.6pt,arc=2pt}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{azul!80!black}}{\thesubsection}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{cinza}\cabecalho}
+\rhead{\small\color{cinza}Sistemas Microprocessados --- UFABC}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{
+  caixa/.style={draw,rounded corners=3pt,thick,align=center,minimum height=1.1cm,inner sep=5pt},
+  seta/.style={-{Stealth[length=3mm]},thick}
+}
+
+% ---------- codigo (lido dos arquivos REAIS, com o numero da linha do arquivo) ----------
+\lstdefinestyle{base}{
+  basicstyle=\ttfamily\footnotesize,
+  numbers=left, numberstyle=\tiny\color{cinza}, numbersep=6pt,
+  frame=single, rulecolor=\color{cinza!40}, backgroundcolor=\color{cinzaclaro},
+  breaklines=true, breakatwhitespace=false, postbreak=\mbox{\textcolor{cinza}{$\hookrightarrow$}\space},
+  showstringspaces=false, tabsize=2, columns=fullflexible, keepspaces=true,
+  keywordstyle=\color{azul}\bfseries, commentstyle=\color{verde}\itshape,
+  stringstyle=\color{laranja}, xleftmargin=1.6em, framexleftmargin=1.4em,
+  aboveskip=6pt, belowskip=6pt
+}
+\lstdefinelanguage{ArduinoCpp}[]{C++}{
+  morekeywords={constexpr,uint8_t,uint16_t,uint32_t,uint64_t,int16_t,int32_t,size_t,
+    QueueHandle_t,TickType_t,TwoWire,pdTRUE,nullptr,static_assert},
+}
+\lstset{style=base,language=ArduinoCpp}
+\lstdefinelanguage{JSON}{
+  morestring=[b]", stringstyle=\color{laranja}, literate=*{:}{{\textcolor{azul}{:}}}1
+}
+% \codigo{arquivo}{primeira linha}{ultima linha}
+\newcommand{\codigo}[3]{\lstinputlisting[firstline=#2,lastline=#3,firstnumber=#2]{#1}}
+\newcommand{\codigopy}[3]{\lstinputlisting[language=Python,firstline=#2,lastline=#3,firstnumber=#2]{#1}}
+
+% caminhos (a partir de docs/estudo/Fase N/)
+\newcommand{\FW}{../../../firmware/alarme_iot/}
+\newcommand{\SIM}{../../../simulador/}
+\newcommand{\TST}{../../../testes/}
+\newcommand{\WK}{../../../wokwi/}
+\newcommand{\DADOS}{../../../docs/dados/}
+
+% capa padrao: \capa{Titulo}{Subtitulo}{linha cinza}
+\newcommand{\capa}[3]{%
+  \begin{center}
+  {\Huge\bfseries\color{azul} #1}\\[4pt]
+  {\Large #2}\\[8pt]
+  {\color{cinza}\small #3}
+  \end{center}}

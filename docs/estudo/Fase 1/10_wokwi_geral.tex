@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- Wokwi: visão geral dos arquivos}
+\input{../estilo}
+
+\begin{document}
+\capa{Os arquivos do Wokwi}{Como as seis peças se encaixam}%
+{Visão geral. Cada arquivo tem o seu próprio PDF (11 a 15) com o código trecho a trecho.}
+
+\tableofcontents
+
+% =====================================================================
+\section{O que é o Wokwi e o que ele simula}
+
+O Wokwi (\cmd{wokwi.com}) é um simulador de microcontroladores que roda no navegador. Ele
+compila o nosso código com o mesmo compilador do Arduino e executa o programa num ESP32
+\emph{virtual}, ligado a componentes virtuais: o MPU6050, LEDs, buzzer e botão. O ESP32
+simulado tem até Wi-Fi: ele sai para a internet por um ponto de acesso chamado
+\cmd{Wokwi-GUEST}.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{X X}
+\toprule
+\textbf{O Wokwi prova} & \textbf{O Wokwi não prova} \\
+\midrule
+que o código compila e roda no ESP32 & ruído e forma real das batidas \\
+a conversa I\textsuperscript{2}C com o MPU6050 & fios, solda, mau contato, alimentação \\
+a detecção, o LED, o buzzer e o botão & TLS com o \emph{nosso} certificado (usa broker público sem TLS) \\
+Wi-Fi, MQTT, LWT, retenção, reconexão & o firewall e a rede da sua casa \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{As seis peças}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 0.9cm,
+  arq/.style={caixa,fill=azulclaro,draw=azul,text width=2.9cm,font=\small}]
+  \node[arq,fill=laranjaclaro,draw=laranja] (ino) {\textbf{sketch.ino}\\programa principal};
+  \node[arq,above left=0.9cm and 0.2cm of ino] (cfg) {\textbf{config.h}\\Wi-Fi, broker, tópicos};
+  \node[arq,above=0.9cm of ino] (det) {\textbf{deteccao.h}\\decide se houve impacto};
+  \node[arq,above right=0.9cm and 0.2cm of ino] (mpu) {\textbf{mpu6050.h}\\lê o sensor};
+  \node[arq,below left=1.6cm and 0.6cm of ino,fill=verdeclaro,draw=verde] (dia) {\textbf{diagram.json}\\o circuito};
+  \node[arq,below right=1.6cm and 0.6cm of ino,fill=verdeclaro,draw=verde] (lib) {\textbf{libraries.txt}\\bibliotecas extras};
+  \draw[seta] (cfg) -- node[left,font=\scriptsize]{\#include} (ino);
+  \draw[seta] (det) -- node[right,font=\scriptsize]{\#include} (ino);
+  \draw[seta] (mpu) -- node[right,font=\scriptsize]{\#include} (ino);
+  \draw[seta,dashed] (dia) -- node[left,font=\scriptsize,align=right]{lido pelo\\simulador} (ino);
+  \draw[seta,dashed] (lib) -- node[right,font=\scriptsize,align=left]{lido pelo\\compilador} (ino);
+\end{tikzpicture}
+\end{center}
+
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X >{\raggedright\arraybackslash}p{3.3cm}}
+\toprule
+\normalfont\bfseries Arquivo & \bfseries Papel & \bfseries De onde vem \\
+\midrule
+sketch.ino & o programa: tarefas, Wi-Fi, MQTT, LED, buzzer, comandos & cópia de \cmd{alarme\_iot.ino} \\
+deteccao.h & filtro + máquina de estados (C++ puro, sem Arduino) & \cmd{firmware/alarme\_iot/} \\
+mpu6050.h & driver do acelerômetro por registradores & \cmd{firmware/alarme\_iot/} \\
+config.h & versão \textbf{Wokwi}: broker público, sem senha & gerado por \cmd{gerar\_config.ps1 -Wokwi} \\
+diagram.json & quais peças existem e como estão ligadas & \cmd{wokwi/diagram.json} \\
+libraries.txt & bibliotecas a baixar antes de compilar & gerado pelo script \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Por que o arquivo principal se chama \texttt{sketch.ino} no Wokwi}
+
+No Arduino, o arquivo \cmd{.ino} precisa ter o mesmo nome da pasta (\cmd{alarme\_iot/alarme\_iot.ino}).
+O Wokwi usa sempre \cmd{sketch.ino}. O conteúdo é o mesmo --- o script só troca o nome.
+
+\subsection*{O \texttt{libraries.txt}}
+
+Tem uma linha só: \cmd{PubSubClient}. Diz ao Wokwi para baixar essa biblioteca (o cliente
+MQTT) antes de compilar --- é o equivalente a instalar pelo \emph{Library Manager} da IDE. As
+outras (\cmd{WiFi}, \cmd{Wire}, \cmd{Preferences}) já vêm com o core do ESP32. A
+\cmd{deteccao.h} e a \cmd{mpu6050.h} não precisam aparecer aqui porque são arquivos do próprio
+projeto (\cmd{\#include "..."} com aspas procura primeiro na pasta do sketch).
+
+\begin{projeto}[\#include com aspas ou com sinal de menor/maior?]
+\cmd{\#include <WiFi.h>} procura nas bibliotecas instaladas;
+\cmd{\#include "deteccao.h"} procura primeiro na pasta do próprio programa. Por isso os nossos
+arquivos usam aspas.
+\end{projeto}
+
+% =====================================================================
+\section{Um código, dois modos: Wokwi e placa real}
+
+O mesmo \cmd{sketch.ino} serve para o Wokwi e para a placa. Quem escolhe é a linha
+\cmd{\#define MODO\_WOKWI} do \cmd{config.h}, que o pré-processador lê \emph{antes} de compilar:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+ & \cmd{MODO\_WOKWI 1} (Wokwi) & \cmd{MODO\_WOKWI 0} (placa) \\
+\midrule
+Conexão & \cmd{WiFiClient} (sem TLS) & \cmd{WiFiClientSecure} + \cmd{setCACert} \\
+Broker & \cmd{broker.hivemq.com:1883} (público) & perfil ativo (\cmd{local} ou \cmd{turma}), 8883 \\
+Login & nenhum & usuário \cmd{esp32} e senha \\
+Tópicos & com prefixo único \cmd{ufabc-db33092c/} & \cmd{sensor/eq01/...} \\
+Client ID & \cmd{esp32-wk-} + número aleatório & \cmd{esp32-} + final do MAC \\
+Flash usada & 74\% & 80\% (o TLS ocupa espaço) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{banca}
+``Por que não usar o broker da turma no Wokwi?'' --- Porque o projeto do Wokwi é
+\textbf{público} e o código fica num servidor de terceiros: a senha ficaria exposta. E o
+Wokwi do navegador não alcança a rede da sua casa, então não chegaria no broker do PC.
+\end{banca}
+
+% =====================================================================
+\section{Como montar e rodar}
+
+\begin{enumerate}
+  \item No PC: \cmd{wokwi\textbackslash preparar\_wokwi.ps1}. Ele gera o \cmd{config.h} do
+        modo Wokwi, \textbf{confere que não há senha} e copia tudo para \cmd{wokwi\textbackslash projeto\textbackslash}.
+  \item No Wokwi: projeto novo \emph{ESP32}; colar \cmd{sketch.ino} e \cmd{diagram.json};
+        criar \cmd{config.h}, \cmd{deteccao.h}, \cmd{mpu6050.h} e \cmd{libraries.txt}.
+  \item Botão verde \textbf{Play}. Comandos no Monitor Serial: \cmd{ajuda}, \cmd{estado},
+        \cmd{limiar 3.0}, \cmd{teste}.
+  \item MQTT Explorer em \cmd{broker.hivemq.com:1883}, assinando só \cmd{ufabc-db33092c/\#}
+        (nunca \cmd{\#} num broker público).
+  \item Depois de usar o script, voltar o \cmd{config.h} para a placa:
+        \cmd{broker\_local\textbackslash gerar\_config.ps1}.
+\end{enumerate}
+
+% =====================================================================
+\section{O que os testes no Wokwi provaram (W-01 a W-12)}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Teste} & \textbf{Resultado} \\
+\midrule
+W-01 & partida: \cmd{WHO\_AM\_I = 0x68}, Wi-Fi, MQTT conectado \\
+W-02 & comando \cmd{teste}: pico 4,29 g (PC: 4,30 g); alarme 3 s; espera 5 s \\
+W-03 & sliders X, Y, Z no máximo (3,46 g): alarme só termina quando o sinal desce \\
+W-04 & \cmd{perdidas=0}, \cmd{erros\_i2c=0}, relógio por NTP \\
+W-05/06 & limiar \cmd{3} aceito; \cmd{abc} recusado, mantendo o anterior \\
+W-07 & árvore completa no MQTT Explorer; \cmd{ack} com \cmd{"aceito":true} \\
+W-08 & conexão estável depois do Client ID aleatório \\
+W-09 & \textbf{defeito achado e corrigido}: estado de alarme retido desatualizado \\
+W-10 & LWT: o broker publicou \cmd{offline} sozinho na queda \\
+W-11 & evento ocorrido sem rede publicado quando a rede voltou \\
+W-12 & quedas \cmd{-3} explicadas: simulação pausada por mais que 1,5 × keepalive \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+O registro completo, com as linhas exatas do Monitor Serial, está em
+\cmd{testes/firmware/REGISTRO\_WOKWI.md}.
+
+\end{document}

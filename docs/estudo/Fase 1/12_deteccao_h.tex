@@ -1,0 +1,224 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- deteccao.h}
+\input{../estilo}
+\newcommand{\DET}{\FW deteccao.h}
+\newcommand{\TDET}{\TST deteccao/test_deteccao.cpp}
+
+\begin{document}
+\capa{deteccao.h}{A lógica que decide se houve impacto}%
+{Arquivo real: \cmd{firmware/alarme\_iot/deteccao.h}. É o \textbf{mesmo} arquivo no PC
+(testes), no ESP32 (firmware e Wokwi) e no simulador Python.}
+
+\tableofcontents
+
+% =====================================================================
+\section{Por que um arquivo separado, sem Arduino}
+
+A detecção é o coração do alarme --- e a parte mais fácil de errar sem perceber. Separada
+do resto, em C++ puro (sem \cmd{Serial}, sem \cmd{millis()}, sem pinos), ela pode ser
+\textbf{compilada e testada no PC} com sinais inventados, repetíveis, em milissegundos.
+
+\begin{itemize}
+  \item \textbf{Sem relógio próprio}: o instante de cada amostra chega como parâmetro
+        (\cmd{tMs}). Nos testes, o tempo é simulado; no ESP32, é o \cmd{millis()}.
+  \item \textbf{Sem memória dinâmica} (\cmd{new}, \cmd{malloc}): nada de fragmentação na RAM
+        de um microcontrolador que fica ligado por dias.
+  \item \textbf{Só \cmd{float}}: o ESP32 tem unidade de ponto flutuante só para precisão
+        simples; \cmd{double} seria feito em software, muito mais lento. O teste no PC
+        compila com \cmd{-Wdouble-promotion -Werror} para garantir isso.
+\end{itemize}
+
+% =====================================================================
+\section{A máquina de estados}
+
+\codigo{\DET}{1}{24}
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.2cm and 2.0cm,
+  est/.style={draw,circle,thick,minimum size=1.9cm,align=center,font=\small\bfseries},
+  lbl/.style={font=\scriptsize,align=center}]
+  \node[est,fill=verdeclaro,draw=verde] (N) {NORMAL};
+  \node[est,fill=laranjaclaro,draw=laranja,right=of N] (S) {SUSPEITA};
+  \node[est,fill=red!10,draw=vermelho,right=of S] (A) {ALARME};
+  \node[est,fill=azulclaro,draw=azul,below=1.6cm of S] (E) {ESPERA};
+  \draw[seta] (N) to[bend left=20] node[lbl,above]{$|a| > L$} (S);
+  \draw[seta] (S) to[bend left=20] node[lbl,below]{$|a| \le L$\\(pico curto)} (N);
+  \draw[seta] (S) -- node[lbl,above]{$N$ amostras\\seguidas $> L$} (A);
+  \draw[seta] (A) |- node[lbl,pos=0.25,right]{$\ge 3$ s \textbf{e}\\$M$ amostras\\seguidas $< L-H$} (E);
+  \draw[seta] (E) -| node[lbl,pos=0.75,left]{passaram\\5 s} (N);
+\end{tikzpicture}
+\end{center}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Estado} & \textbf{Significado} \\
+\midrule
+NORMAL & armado, esperando; LED verde aceso \\
+SUSPEITA & passou do limiar, mas ainda não por tempo suficiente (pode ser só um esbarrão) \\
+ALARME & impacto confirmado: LED vermelho, buzzer, mensagem MQTT \\
+ESPERA & \emph{cooldown}: o sinal já se acalmou; nenhum alarme novo por 5 s \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{O filtro EMA (linhas 31--67)}
+
+\codigo{\DET}{31}{67}
+
+A média móvel exponencial é o filtro passa-baixas mais simples que existe:
+\[
+  y[n] = y[n-1] + \alpha\,\bigl(x[n] - y[n-1]\bigr)
+\]
+A cada amostra, a saída anda uma fração $\alpha$ do caminho até o valor novo. Com
+$\alpha = 1$ a saída é a própria entrada (sem filtro); com $\alpha$ pequeno, ela muda
+devagar --- ruído rápido some, mas o sinal também atrasa.
+
+\begin{itemize}
+  \item \textbf{Uma linha de conta e um número guardado}: barato para 3 eixos a 100 Hz.
+  \item \textbf{Sem transitório na partida}: a primeira amostra inicia o filtro direto, em vez
+        de partir de zero e ``subir'' até 1 g (o que poderia parecer um impacto).
+  \item \textbf{\cmd{frequenciaCorte()}}: a fórmula exata da frequência em que o filtro
+        reduz o sinal à metade da potência (-3 dB). Com $\alpha=0{,}5$ a 100 Hz,
+        $f_c \approx 11{,}5$ Hz (teste D12): passa a ``forma'' de um choque de 50 ms e corta
+        o chiado.
+\end{itemize}
+
+\begin{analogia}
+É como a temperatura de uma panela: você joga água fria (o valor novo), e a temperatura
+não vai direto para a da água --- anda um pouco a cada instante. Um respingo isolado quase
+não muda a panela; despejar um balde muda.
+\end{analogia}
+
+% =====================================================================
+\section{Estados, eventos e configuração (linhas 69--99)}
+
+\codigo{\DET}{69}{99}
+
+\begin{itemize}
+  \item \cmd{enum class}: os nomes dos estados viram números, mas com tipo próprio --- o
+        compilador não deixa misturar um \cmd{Estado} com um inteiro qualquer por engano.
+  \item \cmd{Config}: todos os parâmetros num lugar, com os valores padrão. Ajustar o detector
+        na Fase 3 é mexer só aqui.
+  \item \textbf{Faixa do limiar} (1,2 a 8 g): 8 g é o máximo da escala configurada no MPU6050.
+\end{itemize}
+
+% =====================================================================
+\section{Configurar e validar o limiar (linhas 101--132)}
+
+\codigo{\DET}{101}{132}
+
+\begin{itemize}
+  \item \cmd{!(g >= MIN \&\& g <= MAX)}: escrito assim de propósito. Qualquer comparação com
+        \cmd{NaN} é falsa, então \cmd{NaN} cai no \cmd{return false}. Escrito como
+        \cmd{g < MIN || g > MAX}, o \cmd{NaN} \emph{passaria}!
+  \item \cmd{histereseEfetiva()}: em repouso $|a| = 1$ g. Se $L - H$ ficasse abaixo de 1,1 g,
+        o sinal em repouso nunca desceria o bastante e o alarme \textbf{nunca rearmaria}. Com
+        $L = 1{,}2$ g, a histerese é reduzida automaticamente para 0,1 g (teste D10).
+\end{itemize}
+
+\begin{banca}
+``Por que histerese?'' --- Sem ela, um sinal oscilando em torno de 2,5 g cruzaria o limiar
+várias vezes e geraria vários alarmes do mesmo evento (3 em 20 s, no teste D08). Com ela,
+dispara acima de 2,5 g e só desarma abaixo de 2,2 g: um único alarme.
+\end{banca}
+
+% =====================================================================
+\section{O coração: atualizar() (linhas 134--180)}
+
+\codigo{\DET}{134}{180}
+
+Uma chamada por amostra (100 vezes por segundo). Passo a passo:
+
+\begin{enumerate}
+  \item Filtra os três eixos e calcula a magnitude $|a| = \sqrt{a_x^2 + a_y^2 + a_z^2}$. Usar a
+        magnitude torna o alarme independente da posição da placa: girar a placa não muda
+        $|a|$ (teste D03), um impacto muda.
+  \item Um \cmd{switch} pelo estado atual decide a transição (diagrama da seção 2).
+  \item No máximo \textbf{um evento} por amostra: quem chama só precisa tratar o que mudou.
+\end{enumerate}
+
+\begin{projeto}[O tempo mínimo de alarme]
+No estado ALARME, só sai quando \textbf{duas} condições valem: passaram 3 s \emph{e} o sinal
+ficou $M = 10$ amostras seguidas abaixo de $L - H$. Um impacto dura 50 ms --- sem os 3 s,
+o LED e o buzzer só piscariam.
+\end{projeto}
+
+% =====================================================================
+\section{Consultas e a parte privada (linhas 182--215)}
+
+\codigo{\DET}{182}{215}
+
+\cmd{decorrido(agora, antes)} calcula \cmd{agora - antes} em \cmd{uint32\_t}. O
+\cmd{millis()} do ESP32 volta a zero depois de $2^{32}$ ms $\approx$ 49,7 dias; com
+aritmética sem sinal, a subtração continua certa mesmo atravessando a volta
+(ex.: $5 - 4\,294\,967\,290 = 11$ em \cmd{uint32\_t}). O teste D11 começa 2 s antes da volta
+para provar isso.
+
+% =====================================================================
+\section{Como os testes funcionam}
+
+O arquivo \cmd{testes/deteccao/test\_deteccao.cpp} inclui o \cmd{deteccao.h} e alimenta o
+detector com sinais construídos. É compilado pelo zig/clang do venv e roda em menos de 1 s.
+
+\subsection*{Ruído determinístico}
+\codigo{\TDET}{33}{42}
+
+Um gerador congruente linear (a mesma fórmula clássica de \cmd{rand()}) com semente fixa,
+mais a transformação de Box-Muller para virar ruído gaussiano. Semente fixa = \textbf{a mesma
+sequência em toda execução}: se um teste falhar, falha sempre igual, e dá para investigar.
+
+\subsection*{O impacto sintético}
+\codigo{\TDET}{54}{59}
+
+Um meio-seno somado ao eixo Z: começa em zero, sobe ao pico e volta a zero --- a forma
+típica da aceleração num choque.
+
+\subsection*{Um teste completo (D05)}
+\codigo{\TDET}{121}{142}
+
+A macro \cmd{CONFERE} imprime \cmd{[PASSOU]} ou \cmd{[FALHOU]} e conta as falhas. O programa
+termina com código 0 só se tudo passou --- o script \cmd{rodar\_testes.ps1} usa isso.
+
+% =====================================================================
+\section{Resultado: 22 de 22}
+
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{\#} & \textbf{Caso} & \textbf{Obtido} \\
+\midrule
+D01 & repouso, ruído 0,05 g, 60 s & 0 alarmes \\
+D02 & repouso, ruído forte 0,3 g, 60 s & 0 alarmes \\
+D03 & girar a placa 180° & 0 alarmes \\
+D04 & pico de 1 amostra, 6 g & não dispara \\
+D05 & impacto 50 ms, +4 g & dispara em \textbf{30 ms}; pico 4,30 g; 3 s de alarme; 5 s de espera \\
+D06 & 2 impactos a 2 s & 1 alarme \\
+D07 & 2 impactos a 12 s & 2 alarmes \\
+D08 & vibração 2,3--2,7 g & 1 alarme (sem histerese: 3) \\
+D09 & limiar 1,1 / 8,5 / NaN / 3,0 & rejeita, rejeita, rejeita, aceita \\
+D10 & limiar 1,2 g & histerese 0,1 g; rearma \\
+D11 & \cmd{millis()} dá a volta & tempos corretos \\
+D12 & $f_c$ do EMA & 11,50 Hz \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.95\textwidth,height=5cm,xmin=1950,xmax=2150,ymin=0,ymax=5.4,
+  xlabel={tempo (ms)},ylabel={$|a|$ (g)},grid=both,grid style={gray!15},
+  legend style={font=\scriptsize,at={(0.99,0.97)},anchor=north east},title={\small D05: bruto, filtrado e limiares}]
+  \addplot[cinza!70,thick,mark=*,mark size=1.2pt] table[x=t_ms,y=mag_bruta,col sep=comma,restrict x to domain=1940:2160]{\DADOS deteccao_impacto.csv};
+  \addplot[azul,thick,mark=*,mark size=1.2pt] table[x=t_ms,y=mag_filtrada,col sep=comma,restrict x to domain=1940:2160]{\DADOS deteccao_impacto.csv};
+  \addplot[vermelho,dashed,thick] coordinates {(1950,2.5) (2150,2.5)};
+  \addplot[verde,dashed,thick] coordinates {(1950,2.2) (2150,2.2)};
+  \legend{bruto,filtrado,limiar,rearme}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\end{document}

@@ -1,0 +1,158 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 1 --- mpu6050.h}
+\input{../estilo}
+\newcommand{\MPU}{\FW mpu6050.h}
+
+\begin{document}
+\capa{mpu6050.h}{O driver do acelerômetro, por registradores}%
+{Arquivo real: \cmd{firmware/alarme\_iot/mpu6050.h}. Sem biblioteca externa: falamos
+direto com o chip, como no \emph{datasheet}.}
+
+\tableofcontents
+
+% =====================================================================
+\section{O que é o MPU6050 e como se conversa com ele}
+
+O MPU6050 (na placa GY-521) mede aceleração nos três eixos (e rotação, que não usamos).
+Ele conversa pelo barramento \textbf{I\textsuperscript{2}C}: dois fios --- \textbf{SDA}
+(dados) e \textbf{SCL} (relógio) --- compartilhados por vários dispositivos, cada um com
+um \textbf{endereço} de 7 bits. O do MPU6050 é \cmd{0x68}.
+
+Por dentro, o chip é uma tabela de \textbf{registradores}: posições de memória numeradas.
+Escrever num registrador \emph{configura} o chip; ler um registrador \emph{busca} a medida.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.3cm]
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.4cm] (esp) {\textbf{ESP32}\\\small mestre};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.4cm,right=6.2cm of esp] (mpu) {\textbf{MPU6050}\\\small escravo \cmd{0x68}};
+  \draw[thick,azul] ([yshift=3mm]esp.east) -- node[above,font=\scriptsize]{SDA (GPIO 21) --- dados} ([yshift=3mm]mpu.west);
+  \draw[thick,laranja] ([yshift=-3mm]esp.east) -- node[below,font=\scriptsize]{SCL (GPIO 22) --- relógio, 400 kHz} ([yshift=-3mm]mpu.west);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{Os registradores que usamos}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}l X >{\ttfamily}l}
+\toprule
+\normalfont\bfseries Endereço & \normalfont\bfseries Nome & \bfseries Função & \normalfont\bfseries Valor \\
+\midrule
+0x6B & PWR\_MGMT\_1 & liga/desliga, reset, fonte de relógio & 0x80, 0x01 \\
+0x1A & CONFIG & filtro passa-baixas digital (DLPF) & 0x03 \\
+0x19 & SMPLRT\_DIV & divisor da taxa de amostragem & 9 \\
+0x1C & ACCEL\_CONFIG & escala do acelerômetro & 0x10 \\
+0x3B--0x40 & ACCEL\_*OUT & aceleração X, Y, Z (2 bytes cada) & (leitura) \\
+0x75 & WHO\_AM\_I & identificação do chip & (leitura: 0x68) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Constantes da escala (linhas 17--23)}
+
+\codigo{\MPU}{17}{23}
+
+O sensor entrega um inteiro de 16 bits com sinal (de $-32\,768$ a $+32\,767$). Na escala
+$\pm 8$ g, esses $65\,536$ valores cobrem 16 g, então
+\[
+  \frac{65\,536}{16\ \text{g}} = 4096 \text{ contagens por g.}
+\]
+Leitura de \cmd{4096} = 1 g; de \cmd{-8192} = $-2$ g.
+
+\begin{projeto}[Por que $\pm 8$ g e não $\pm 2$ g]
+Um impacto passa fácil de 2 g --- na escala $\pm 2$ g o sensor \emph{satura} (fica preso no
+valor máximo) e não dá para saber o tamanho da pancada. Em $\pm 8$ g a resolução ainda é
+excelente: 1/4096 g $\approx$ 0,00024 g.
+\end{projeto}
+
+% =====================================================================
+\section{Iniciar o chip (linhas 25--43)}
+
+\codigo{\MPU}{25}{43}
+
+\begin{enumerate}
+  \item \textbf{\cmd{WHO\_AM\_I}}: se nada responde no endereço, há problema de fio ou
+        alimentação --- \cmd{iniciar()} devolve \cmd{false} e o \cmd{setup()} avisa.
+  \item \textbf{Reset} (\cmd{0x80} no \cmd{PWR\_MGMT\_1}): começa de um estado conhecido, mesmo
+        se a placa reiniciou sem desligar o sensor.
+  \item \textbf{Acordar} (\cmd{0x01}): o MPU6050 liga ``dormindo''. O valor 1 também escolhe o
+        oscilador do giroscópio como relógio, mais estável que o interno.
+  \item \textbf{DLPF = 3}: filtro interno de ${\approx}44$ Hz no acelerômetro. Antes de
+        amostrar a 100 Hz, é preciso cortar o que está acima de 50 Hz (metade da taxa,
+        \emph{Nyquist}), senão o ruído rápido ``dobra'' e aparece como sinal lento (\emph{aliasing}).
+  \item \textbf{Taxa}: com o DLPF ligado, o chip amostra a 1 kHz; dividindo por $(1+9)$, dá 100 Hz.
+  \item \textbf{Escala} \cmd{0x10}: os bits 4--3 (\cmd{AFS\_SEL}) valem 2, que é $\pm 8$ g.
+  \item \textbf{Confere}: lê o registrador de volta. Se o valor não ``pegou'', algo está errado.
+\end{enumerate}
+
+\begin{projeto}[Clones do GY-521]
+Muitos módulos vendidos como GY-521 trazem um MPU6500 ou similar, que responde
+\cmd{WHO\_AM\_I = 0x70}. Os registradores do acelerômetro são os mesmos, então o driver
+aceita e apenas avisa no Serial: \cmd{(compativel, nao e o MPU6050 original)}.
+\end{projeto}
+
+% =====================================================================
+\section{Ler os três eixos (linhas 45--59)}
+
+\codigo{\MPU}{45}{59}
+
+\subsection*{A transação I\textsuperscript{2}C}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  b/.style={draw,minimum height=0.6cm,font=\scriptsize\ttfamily,inner sep=2pt,anchor=west}]
+  \node[b,fill=azulclaro,minimum width=1.6cm] at (0,0) {0x68+W};
+  \node[b,fill=azulclaro,minimum width=1.2cm] at (1.6,0) {0x3B};
+  \node[b,fill=white,minimum width=1.1cm] at (2.8,0) {RESTART};
+  \node[b,fill=azulclaro,minimum width=1.5cm] at (3.9,0) {0x68+R};
+  \node[b,fill=verdeclaro,minimum width=5.6cm] at (5.4,0) {XH XL YH YL ZH ZL};
+  \node[font=\scriptsize,align=center] at (1.4,-0.75) {``vou falar com você e\\quero o registrador 0x3B''};
+  \node[font=\scriptsize,align=center] at (8.2,-0.75) {o chip devolve 6 bytes seguidos\\(o ponteiro avança sozinho)};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \cmd{endTransmission(false)}: termina a escrita \textbf{sem soltar o barramento}
+        (\emph{repeated start}), e já emenda a leitura.
+  \item \textbf{Leitura em rajada}: os 6 bytes saem do mesmo instante de medida. Ler um eixo
+        por vez poderia misturar X de uma medida com Z da seguinte.
+  \item \textbf{Montar o número}: o byte alto vem primeiro (\emph{big-endian}).
+        \cmd{(alto << 8) | baixo} junta os dois, e o \cmd{(int16\_t)} interpreta como número
+        com sinal (complemento de dois).
+\end{itemize}
+
+\subsection*{Exemplo de conversão}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lll}
+\toprule
+Bytes recebidos & Inteiro de 16 bits & Aceleração \\
+\midrule
+\cmd{0x10 0x00} & $0x1000 = 4096$ & $4096/4096 = 1{,}00$ g \\
+\cmd{0xF0 0x00} & $0xF000 = -4096$ (complemento de dois) & $-1{,}00$ g \\
+\cmd{0x40 0x00} & $0x4000 = 16\,384$ & $4{,}00$ g \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Funções auxiliares (linhas 61--83)}
+
+\codigo{\MPU}{61}{83}
+
+\cmd{escreverReg} e \cmd{lerReg} encapsulam a transação de um registrador; \cmd{erros()}
+conta falhas de leitura (o comando \cmd{estado} mostra; no Wokwi deu 0).
+
+\begin{viu}[O que o Wokwi mostrou]
+\cmd{[mpu] WHO\_AM\_I = 0x68 (MPU6050); escala +-8 g; 100 Hz} e, depois de minutos,
+\cmd{erros\_i2c=0}, \cmd{perdidas=0}.
+\end{viu}
+
+\begin{banca}
+``Por que não usar uma biblioteca pronta do MPU6050?'' --- Funcionaria, mas escondendo o
+que acontece. Lendo os registradores, sabemos exatamente a escala, o filtro e a taxa
+configurados --- e conseguimos justificar cada escolha (como o DLPF antes de amostrar).
+\end{banca}
+
+\end{document}
