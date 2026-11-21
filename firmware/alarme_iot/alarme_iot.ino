@@ -246,6 +246,11 @@ static WiFiClientSecure rede;            // placa real: TLS com a CA do broker
 #endif
 static PubSubClient mqtt(rede);
 static char clientId[24];
+// O topico de alarme e RETIDO: se a placa reiniciar (ou cair) no meio de um
+// alarme, o broker continuaria mostrando "ALARME" para sempre. Por isso, a
+// cada (re)conexao, depois de esvaziar a fila de eventos, publicamos o
+// estado atual por cima.
+static bool republicarEstado = false;
 
 static void aoReceber(char* topico, byte* carga, unsigned int n) {
   // So assinamos o limiar. Conversao estrita: "2.5" vale; "abc", "2.5x"
@@ -306,6 +311,7 @@ static bool conectarMqtt() {
   }
   mqtt.publish(TOPICO_STATUS, "online", true);
   mqtt.subscribe(TOPICO_LIMIAR, 1);          // o retido chega logo em seguida
+  republicarEstado = true;                   // corrige um "alarme" retido antigo
   Serial.println("[mqtt] conectado; status=online; assinando o limiar");
   return true;
 }
@@ -373,6 +379,12 @@ static void tarefaMqtt(void*) {
       while (xQueuePeek(filaEventos, &e, 0) == pdTRUE) {
         if (!publicarEvento(e)) break;
         xQueueReceive(filaEventos, &e, 0);
+      }
+      if (republicarEstado && uxQueueMessagesWaiting(filaEventos) == 0) {
+        bool emAlarme = estadoAtual == deteccao::Estado::ALARME;
+        EventoMsg atual = {emAlarme ? TipoEvento::ALARME : TipoEvento::FIM_ALARME,
+                           magAtual, limiarAtual, true, agoraMs(), totalAlarmes};
+        if (publicarEvento(atual)) republicarEstado = false;
       }
       // dados a 10 Hz (so a leitura mais recente; o resto nao importa)
       Amostra a;
