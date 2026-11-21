@@ -1,0 +1,412 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- cores ----------
+\definecolor{azul}{HTML}{1F5FA8}
+\definecolor{azulclaro}{HTML}{E8F0FA}
+\definecolor{verde}{HTML}{2E7D32}
+\definecolor{verdeclaro}{HTML}{E8F5E9}
+\definecolor{laranja}{HTML}{C45A00}
+\definecolor{laranjaclaro}{HTML}{FFF3E0}
+\definecolor{cinza}{HTML}{555555}
+\definecolor{vermelho}{HTML}{B71C1C}
+
+% ---------- caixas ----------
+\tcbset{before upper=\raggedright}
+\newtcolorbox{viu}{enhanced,breakable,colback=verdeclaro,colframe=verde,
+  fonttitle=\bfseries,title={O que você viu no terminal},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{analogia}{enhanced,breakable,colback=laranjaclaro,colframe=laranja,
+  fonttitle=\bfseries,title={Analogia},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{projeto}{enhanced,breakable,colback=azulclaro,colframe=azul,
+  fonttitle=\bfseries,title={No nosso projeto},boxrule=0.6pt,arc=2pt}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection.}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{cinza}Broker seguro --- TLS, login e ACL}
+\rhead{\small\color{cinza}Sistemas Microprocessados --- UFABC}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{
+  caixa/.style={draw,rounded corners=3pt,thick,align=center,minimum height=1.2cm,inner sep=6pt},
+  seta/.style={-{Stealth[length=3mm]},thick}
+}
+
+\begin{document}
+
+% ===================== CAPA =====================
+\begin{center}
+{\Huge\bfseries\color{azul} Broker seguro}\\[4pt]
+{\Large Rede local, TLS, login e ACL}\\[10pt]
+{\color{cinza} Material de estudo --- continuação de \emph{Conceitos de MQTT}.
+Explica o §13.2 do manual e os testes S-01 a S-06 e T-01/T-02
+(\cmd{testes/ambiente/REGISTRO\_TESTES.md})}
+\end{center}
+
+\begin{tcolorbox}[colback=white,colframe=cinza,boxrule=0.4pt,arc=2pt,title={Resumo em uma frase},fonttitle=\bfseries,coltitle=white,colbacktitle=cinza]
+O broker da aula aceita \textbf{qualquer um, em texto aberto}. O broker do projeto (e o do
+professor) só aceita quem \textbf{prova quem é} (usuário e senha), por uma conexão
+\textbf{cifrada e com o servidor conferido} (TLS), e cada usuário só mexe \textbf{nos seus
+tópicos} (ACL).
+\end{tcolorbox}
+
+\tableofcontents
+
+% ===================== 1 =====================
+\section{Abrindo o broker para a rede (§13.2)}
+
+Sem arquivo de configuração, o Mosquitto 2.x fica em \emph{local only mode}: só atende
+quem chama por \cmd{127.0.0.1}. Para o ESP32 alcançá-lo, criamos um arquivo com duas linhas:
+
+\begin{center}
+\begin{tabularx}{0.92\textwidth}{>{\ttfamily}l X}
+\toprule
+\normalfont\bfseries Linha & \bfseries Efeito \\
+\midrule
+listener 1883 & escuta na porta 1883 em \textbf{todas} as interfaces de rede (Wi-Fi, cabo\ldots), não só no \cmd{127.0.0.1} \\
+allow\_anonymous true & aceita clientes \textbf{sem} usuário e senha --- só para aula, em rede confiável \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+O \cmd{-c arquivo} diz ao \cmd{mosquitto.exe} qual configuração usar; o \cmd{-v} mostra o
+registro de tudo.
+
+\begin{viu}
+\textbf{P1-22:} \cmd{Config loaded from C:\textbackslash Users\textbackslash lucas\textbackslash mosquitto\_lab.conf} e \textbf{sem}
+\cmd{Starting in local only mode}.\\
+\textbf{P1-24:} \cmd{Test-NetConnection -ComputerName 192.168.1.7 -Port 1883} $\Rightarrow$
+\cmd{TcpTestSucceeded : True}, e \cmd{teste pela rede} chegou na R usando o IP da rede.
+\end{viu}
+
+\subsection*{O limite desse teste: ele não atravessa o firewall}
+
+\begin{center}
+\begin{tikzpicture}
+  \node[caixa,fill=azulclaro,draw=azul,text width=5.2cm,minimum height=2.6cm] (pc) {};
+  \node[font=\bfseries,anchor=north] at (pc.north) {PC (192.168.1.7)};
+  \node[caixa,fill=white,draw=azul,text width=1.6cm,font=\small] (cli) at ([xshift=-1.3cm,yshift=-0.3cm]pc.center) {teste\\(sub/pub)};
+  \node[caixa,fill=white,draw=azul,text width=1.6cm,font=\small] (brk) at ([xshift=1.3cm,yshift=-0.3cm]pc.center) {broker};
+  \draw[seta,verde] (cli) -- (brk);
+  \node[draw=vermelho,very thick,fill=laranjaclaro,minimum width=0.35cm,minimum height=2.6cm,right=0.6cm of pc,label={[vermelho,font=\small\bfseries]above:firewall}] (fw) {};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=1.8cm,right=2.4cm of fw] (esp) {\textbf{ESP32}};
+  \draw[seta,vermelho,dashed] (esp) -- node[below=4pt,font=\small,text=black,align=center]{só esta conexão\\passa por ele} (fw);
+\end{tikzpicture}
+\end{center}
+
+O teste saiu do PC e voltou para o próprio PC: prova que o broker \emph{escuta} na rede,
+mas não que o firewall \emph{deixa entrar}. Só o ESP32 (ou outro aparelho) prova isso.
+
+\begin{projeto}
+Sua rede Wi-Fi está como \textbf{Pública} (P1-25) e não há regra de firewall para o
+Mosquitto. Na Fase 3, antes de ligar a placa: mudar a rede para \textbf{Privada} e criar
+a regra da porta --- as duas anotadas no \cmd{INSTALACOES.md} para desfazer no fim.
+\end{projeto}
+
+% ===================== 2 =====================
+\section{As três camadas de proteção}
+
+O broker do professor --- e o nosso perfil \cmd{local} --- empilham três proteções. Cada
+uma responde a uma pergunta diferente:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=1.8cm] (c) {\textbf{cliente}};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3.2cm,right=of c] (tls) {\textbf{1. TLS}\\\small ``estou falando com\\o servidor certo, em\\segredo?''};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3.0cm,right=of tls] (auth) {\textbf{2. Login}\\\small ``quem é você?''\\(usuário + senha)};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3.0cm,right=of auth] (acl) {\textbf{3. ACL}\\\small ``o que você pode\\fazer?''};
+  \draw[seta] (c)--(tls); \draw[seta] (tls)--(auth); \draw[seta] (auth)--(acl);
+\end{tikzpicture}
+\end{center}
+
+\begin{analogia}
+Um prédio comercial. O \textbf{TLS} é conferir que o prédio é o verdadeiro (e não uma
+fachada falsa) e entrar por um corredor fechado, onde ninguém ouve a conversa. O
+\textbf{login} é mostrar o crachá na portaria. A \textbf{ACL} é a lista de salas que o
+seu crachá abre: com crachá válido você entra no prédio, mas não em qualquer sala.
+\end{analogia}
+
+% ===================== 3 =====================
+\section{TLS: conexão cifrada e servidor conferido}
+
+Sem TLS (porta 1883), tudo viaja em texto aberto: qualquer um na mesma rede Wi-Fi pode
+ler as mensagens \textbf{e a senha}. Com TLS (porta 8883), o TLS faz duas coisas:
+
+\begin{enumerate}
+  \item \textbf{Cifra} a conversa: quem intercepta vê só bytes embaralhados.
+  \item \textbf{Prova a identidade do servidor}, para ninguém se passar pelo broker e
+        roubar a senha.
+\end{enumerate}
+
+\subsection*{Como o servidor prova quem é: a cadeia de certificados}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.9cm and 1.6cm]
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.6cm] (ca) {\textbf{CA} (autoridade)\\\small \cmd{AlarmeIoT-local-CA}\\[2pt]\cmd{ca.key} (secreta)\\\cmd{ca.crt} (pública)};
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.6cm,right=of ca] (srv) {\textbf{servidor}\\\small \cmd{server.crt} (público)\\\cmd{server.key} (secreta)\\SAN: \cmd{localhost},\\\cmd{127.0.0.1}, \cmd{192.168.1.7}};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3.6cm,below=of ca] (cli) {\textbf{cliente} (ESP32, PC)\\\small guarda só o \cmd{ca.crt}};
+  \draw[seta] (ca) -- node[above,font=\small]{assina} (srv);
+  \draw[seta] (cli) -- node[left,font=\small,align=right]{confia\\nesta CA} (ca);
+  \draw[seta,dashed] (srv.south) |- (cli.east);
+  \node[font=\small,align=left,anchor=north west] at ([xshift=4pt,yshift=-4pt]srv.south) {ao conectar, o servidor apresenta\\o \cmd{server.crt}; o cliente confere\\a assinatura e o endereço};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item A \textbf{CA} é a ``autoridade'' que assina certificados. Criamos a nossa
+        (o professor criou a dele na VPS).
+  \item O \textbf{certificado do servidor} diz ``eu sou o broker em \cmd{192.168.1.7}'' e
+        vem assinado pela CA. O campo \textbf{SAN} lista os endereços válidos.
+  \item O cliente guarda só o \cmd{ca.crt}. Ao conectar, confere: (1) o certificado foi
+        assinado por essa CA? (2) o endereço que eu chamei está no SAN?
+  \item \textbf{O \cmd{ca.crt} é público} (pode ir para o ESP32 e até para o relatório).
+        \textbf{As \cmd{.key} são secretas}: quem tem a \cmd{ca.key} pode fabricar
+        certificados falsos.
+\end{itemize}
+
+\begin{analogia}
+A CA é o cartório; o certificado do servidor é um documento com firma reconhecida.
+Você não conhece o servidor, mas confia no cartório --- e o cartório garante que o
+documento é dele.
+\end{analogia}
+
+\begin{viu}
+\textbf{T-01, etapa 2/5:} \cmd{OK (TLSv1.3)} --- \cmd{Emissor: AlarmeIoT-local-CA}.\\
+\textbf{S-01:} \cmd{negotiated TLSv1.3 cipher TLS\_AES\_256\_GCM\_SHA384}.\\
+\textbf{T-02, C4:} com o \cmd{ca.crt} de \emph{outra} CA (simulando um servidor impostor),
+a conexão foi recusada.
+\end{viu}
+
+\begin{projeto}
+O ESP32 usa \cmd{WiFiClientSecure} com \cmd{setCACert(CA\_CERT)}, onde \cmd{CA\_CERT}
+é o texto do \cmd{ca.crt} colado no \cmd{config.h}. Se o IP do PC mudar (outra rede, hotspot),
+o SAN deixa de bater: basta rodar \cmd{criar\_broker\_local.ps1 -SoServidor} --- a CA
+continua a mesma, então o ESP32 não precisa de um \cmd{ca.crt} novo.
+\end{projeto}
+
+% ===================== 4 =====================
+\section{Login: usuário e senha por papel}
+
+Com \cmd{allow\_anonymous false}, só entra quem está no arquivo \cmd{passwd} (as senhas
+ficam guardadas como \emph{hash}, não em texto). Seguindo o professor, criamos
+\textbf{um usuário por papel}, não um por pessoa:
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X}
+\toprule
+\normalfont\bfseries Usuário & \bfseries Quem usa \\
+\midrule
+esp32 & a placa \\
+painel & o Node-RED (dashboard, Telegram) \\
+simulador & o script Python que finge ser a placa enquanto ela não chega \\
+teste & os testes do PC (\cmd{teste\_sem\_instalar.py}, \cmd{testar\_acl.ps1}) \\
+admin & diagnóstico no MQTT Explorer (vê tudo) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Vantagem: se uma senha vazar, troca-se só aquela
+(\cmd{criar\_broker\_local.ps1 -TrocarSenha esp32}), e cada papel tem só as permissões de que
+precisa (seção~\ref{sec:acl}).
+
+\subsection*{Client ID: cada conexão precisa de um nome único}
+
+Vários programas podem usar o mesmo usuário, mas cada conexão precisa de um
+\textbf{Client ID} diferente. Se dois clientes usam o mesmo ID, o broker derruba o mais
+antigo --- e os dois ficam se derrubando. Os \cmd{mosquitto\_pub/sub} geram um ID
+automático (\cmd{auto-10852176-...} no registro da Janela B); no ESP32 usaremos algo como
+\cmd{esp32-<MAC>}.
+
+\begin{viu}
+\textbf{S-01:} \cmd{New client connected ... as auto-10852176-... (p4, c1, k60, u'painel')}
+--- \cmd{p4} = MQTT 3.1.1, \cmd{c1} = sessão limpa, \cmd{k60} = keepalive de 60~s,
+\cmd{u'painel'} = usuário.
+\end{viu}
+
+% ===================== 5 =====================
+\section{ACL: cada usuário só nos seus tópicos}
+\label{sec:acl}
+
+A ACL (\emph{Access Control List}) é a lista de permissões. No nosso perfil (equipe
+\cmd{eq01}):
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\normalfont\bfseries Usuário & \bfseries Pode escrever & \bfseries Pode ler \\
+\midrule
+esp32 & \cmd{sensor/eq01/accel/xyz}, \cmd{/alarme}, \cmd{/status}, \cmd{/threshold/ack} & \cmd{config/eq01/\#} \\
+painel & \cmd{config/eq01/\#} & \cmd{sensor/eq01/\#}, \cmd{config/eq01/\#} \\
+simulador & igual ao \cmd{esp32} & igual ao \cmd{esp32} \\
+teste & \cmd{lab/teste/\#}, \cmd{sensor/eq01/teste} & os mesmos \\
+admin & tudo & tudo \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Repare no desenho: a \textbf{placa} publica dados e só \emph{lê} a configuração; o
+\textbf{painel} lê os dados e só \emph{escreve} a configuração. Um erro num não estraga
+o papel do outro.
+
+\subsection*{O ponto mais importante: a ACL barra em silêncio}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.9cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3.3cm] (e) {\cmd{esp32} publica\\em \cmd{sensor/eq01/teste}};
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.2cm,right=of e] (b) {\textbf{broker}\\\small consulta a ACL:\\\textcolor{vermelho}{\textbf{proibido}}};
+  \node[caixa,fill=white,draw=cinza,text width=3.0cm,right=of b] (r) {assinante de\\\cmd{sensor/eq01/\#}\\\small (não recebe nada)};
+  \draw[seta] (e)--(b);
+  \draw[seta,dashed,cinza] (b)--node[above,font=\small]{descartada}(r);
+  \node[below=0.35cm of e,font=\small,align=center] {cliente: \textbf{nenhum erro}};
+  \node[below=0.35cm of b,font=\small\ttfamily,text=vermelho,align=center] {Denied PUBLISH\\(só no log do broker)};
+\end{tikzpicture}
+\end{center}
+
+\begin{viu}
+\textbf{S-03:} a Janela E não mostrou erro; a R (que assina \cmd{sensor/eq01/\#}) não
+recebeu; a B mostrou \cmd{Denied PUBLISH ... 'sensor/eq01/teste'}.\\
+\textbf{T-02:} os 4 casos ``B'' (esp32 escrevendo o limiar, painel escrevendo alarme,
+esp32 fora do ramo, teste lendo dados) --- todos descartados.
+\end{viu}
+
+\begin{projeto}
+Se o ESP32 publicar e o painel não receber, \textbf{olhe primeiro o log do broker}. Um
+\cmd{Denied PUBLISH} quer dizer tópico fora da ACL --- não é defeito no código. No broker do
+professor você não vê o log: é por isso que o teste U-02 confere a ACL da turma antes.
+\end{projeto}
+
+% ===================== 6 =====================
+\section{Lendo os erros: em que camada a conexão parou}
+
+Cada camada falha com uma mensagem diferente. Saber qual é economiza horas de depuração:
+
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\bfseries Teste & \bfseries O que aparece & \bfseries Onde parou & \bfseries Causa típica no ESP32 \\
+\midrule
+S-04 & \cmd{Error: protocol error} & no TLS, antes do login & \cmd{WiFiClient} (sem TLS) na porta 8883 \\
+C4 & conexão recusada no TLS & conferência do certificado & \cmd{ca.crt} errado, ou IP fora do SAN \\
+S-05 & \cmd{Connection Refused: not authorised} & no login, depois do TLS & usuário ou senha errados (\cmd{state() = 5}) \\
+S-03 & \textbf{nada} no cliente; \cmd{Denied PUBLISH} no broker & conectou; o \emph{tópico} foi barrado & tópico fora da ACL, ou nome de equipe errado \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{analogia}
+Mesmo exemplo do prédio: \emph{protocol error} é chegar falando outra língua na porta;
+\emph{not authorised} é crachá recusado na portaria; \emph{Denied PUBLISH} é entrar no
+prédio, tentar abrir uma sala proibida, e a porta simplesmente não abrir --- sem alarme.
+\end{analogia}
+
+% ===================== 7 =====================
+\section{Armadilha do PowerShell 5.1: as aspas somem}
+
+O Windows PowerShell 5.1 tem um defeito conhecido: ao passar argumentos para um programa
+externo (como o \cmd{mosquitto\_pub.exe}), ele \textbf{remove as aspas duplas internas}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l}
+\toprule
+\bfseries Você digitou & \bfseries O broker recebeu & \bfseries Bytes \\
+\midrule
+\cmd{-m '\{"impacto":true\}'} & \cmd{\{impacto:true\}} \textcolor{vermelho}{(JSON inválido)} & 14 \\
+\cmd{-m '\{\textbackslash"impacto\textbackslash":true\}'} & \cmd{\{"impacto":true\}} \textcolor{verde}{(correto)} & 16 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{viu}
+\textbf{S-02:} a R mostrou \cmd{\{impacto:true\}} e a B, \cmd{(14 bytes)}.
+\textbf{S-02b:} com \cmd{\textbackslash"}, chegou \cmd{\{"impacto":true\}}, \cmd{(16 bytes)}.
+\end{viu}
+
+\begin{projeto}
+Só afeta testes \emph{feitos pelo terminal}: o ESP32 monta o JSON em C, e o simulador em
+Python passa o texto direto à biblioteca. Mas se você publicar JSON pelo PowerShell para
+testar o Node-RED, use \cmd{\textbackslash"} --- senão vai parecer que o Node-RED está com
+defeito. Dica: o número de bytes no log do broker denuncia o problema.
+\end{projeto}
+
+% ===================== 8 =====================
+\section{Perfis: credenciais trocáveis sem mexer no código}
+
+Tudo o que é secreto ou muda de broker para broker fica \textbf{fora do projeto}, em
+\cmd{D:\textbackslash iot\textbackslash segredos}:
+
+\begin{center}
+\begin{tikzpicture}[
+  pasta/.style={draw=azul,fill=azulclaro,rounded corners=2pt,font=\ttfamily\small,inner sep=4pt,anchor=west},
+  arq/.style={font=\ttfamily\small,anchor=west},
+  nota/.style={font=\small,text=cinza,anchor=west}]
+  \node[pasta] (s) at (0,0) {D:\textbackslash iot\textbackslash segredos\textbackslash};
+  \node[arq] at (0.5,-0.6) {perfil-ativo.txt};      \node[nota] at (7.2,-0.6) {qual perfil os scripts usam (hoje: \cmd{local})};
+  \node[pasta] at (0.5,-1.2) {perfis\textbackslash local\textbackslash}; \node[nota] at (7.2,-1.2) {nosso broker no PC};
+  \node[arq] at (1.0,-1.8) {perfil.json};           \node[nota] at (7.2,-1.8) {endereço, porta, tópicos, usuários e senhas};
+  \node[arq] at (1.0,-2.3) {ca.crt, server.crt};    \node[nota] at (7.2,-2.3) {públicos};
+  \node[arq] at (1.0,-2.8) {ca.key, server.key};    \node[nota] at (7.2,-2.8) {\textcolor{vermelho}{secretos}};
+  \node[arq] at (1.0,-3.3) {passwd, aclfile, mosquitto.conf}; \node[nota] at (7.2,-3.3) {configuração do broker};
+  \node[pasta] at (0.5,-3.9) {perfis\textbackslash turma\textbackslash}; \node[nota] at (7.2,-3.9) {quando o professor passar as credenciais};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Trocar de broker:} \cmd{usar\_perfil.ps1 turma} (e \cmd{usar\_perfil.ps1 local} para voltar).
+  \item \textbf{Os tópicos também ficam no perfil:} se a ACL da turma usar
+        \cmd{alunos/alunoXX/...} em vez de \cmd{sensor/eq01/...}, muda o perfil, não o código.
+  \item \textbf{Nada disso vai para o git} (\cmd{.gitignore} bloqueia \cmd{perfil.json},
+        \cmd{*.key}, \cmd{passwd}\ldots), nem para slides, prints, relatório ou Wokwi.
+  \item Nos comandos, a senha sai do \cmd{perfil.json} para uma variável
+        (\cmd{\$p.usuarios.esp32.senha}) ou para a área de transferência --- nunca aparece na tela.
+\end{itemize}
+
+% ===================== QUESTÕES =====================
+\section{Autoavaliação}
+
+Tente responder antes de olhar a seção indicada.
+
+\renewcommand{\arraystretch}{1.6}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}c X c}
+\toprule
+\# & Pergunta & Seção \\
+\midrule
+1 & O que muda no broker com as linhas \cmd{listener 1883} e \cmd{allow\_anonymous true}? & 1 \\
+2 & O \cmd{Test-NetConnection} pelo IP \cmd{192.168.1.7} deu \cmd{True}. Isso prova que o ESP32 vai conseguir conectar? Por quê? & 1 \\
+3 & Quais são as três camadas de proteção e que pergunta cada uma responde? & 2 \\
+4 & Por que o \cmd{ca.crt} pode ser público, mas o \cmd{ca.key} não? & 3 \\
+5 & O IP do PC mudou. O que precisa ser refeito, e por que o ESP32 não precisa de um \cmd{ca.crt} novo? & 3 \\
+6 & O que acontece se o ESP32 e o simulador usarem o mesmo Client ID? & 4 \\
+7 & O ESP32 publica e o painel não recebe, sem nenhum erro na placa. Qual a primeira suspeita e onde confirmar? & 5 \\
+8 & \cmd{protocol error}, \cmd{not authorised} e \cmd{Denied PUBLISH}: em que camada parou cada um? & 6 \\
+9 & Por que um JSON publicado pelo PowerShell 5.1 pode chegar inválido, e como evitar? & 7 \\
+10 & O professor passou as credenciais da turma. Que passos fazer sem alterar o código? & 8 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
