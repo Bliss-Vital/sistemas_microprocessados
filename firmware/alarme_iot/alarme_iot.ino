@@ -315,7 +315,13 @@ static void tarefaMqtt(void*) {
   WiFi.setAutoReconnect(true);
   uint8_t mac[6];
   WiFi.macAddress(mac);
+#if MODO_WOKWI
+  // No Wokwi todas as placas simuladas tem o MESMO MAC: sem um sufixo
+  // aleatorio, dois usuarios no broker publico se derrubariam.
+  snprintf(clientId, sizeof(clientId), "esp32-wk-%08lX", (unsigned long)esp_random());
+#else
   snprintf(clientId, sizeof(clientId), "esp32-%02X%02X%02X", mac[3], mac[4], mac[5]);
+#endif
 #if MODO_WOKWI
   WiFi.begin(WIFI_SSID, WIFI_SENHA, 6);     // canal 6 acelera a conexao no Wokwi
 #else
@@ -353,6 +359,10 @@ static void tarefaMqtt(void*) {
     }
 
     bool conectado = mqtt.connected();
+    if (mqttConectado && !conectado) {
+      // -3 conexao perdida (TCP caiu ou o broker fechou), -4 keepalive esgotado
+      Serial.printf("[mqtt] conexao perdida, estado = %d\n", mqtt.state());
+    }
     mqttConectado = conectado;
     digitalWrite(PINO_LED_REDE, conectado ? HIGH : (wifi && (millis() / 500) % 2) ? HIGH : LOW);
 
