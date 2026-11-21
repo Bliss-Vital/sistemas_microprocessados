@@ -164,10 +164,11 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [x] `git init` no projeto + `.gitignore` *(antes do primeiro `config.h`)* — branch `main`; o material do professor não é versionado
 
 **Recuperar o Projeto 1 (só PC, sem placa)** — manual MQTT no Windows
-- [ ] Caps. 3–5: serviço, Janelas R e E (roteiro guiado em `testes\ambiente\REGISTRO_TESTES.md`, P1-01 a P1-09) — **Evidência:** `teste Ola, MQTT!` na Janela R
-- [ ] Caps. 8–11: envio por linha, laço, curingas, retenção
-- [ ] Cap. 14: atividades A–D e as 7 questões (respostas no Apêndice C)
-- [ ] §13.2: broker aberto à rede local + firewall — **Evidência:** `TcpTestSucceeded : True` pelo IP do PC
+- [x] Caps. 3–5: serviço, Janelas R e E (roteiro guiado em `testes\ambiente\REGISTRO_TESTES.md`, P1-01 a P1-09) — **Evidência:** `teste Ola, MQTT!` na Janela R (21/11)
+- [x] Caps. 8–11: envio por linha, laço, curingas, retenção (P1-10 a P1-19)
+- [x] Cap. 14: atividades A–D e as 7 questões (respostas no registro; material de estudo em `docs\estudo\conceitos_mqtt.pdf`)
+- [x] §13.2, parte do PC: broker aberto à rede local — **Evidência:** `TcpTestSucceeded : True` em `192.168.1.7` e `teste pela rede` recebido (P1-20 a P1-26)
+- [ ] §13.2, parte da placa *(Fase 3)*: rede Wi-Fi para *Private* (hoje `Public`) + regra de firewall `Mosquitto 1883 (aula)` → registrar no `INSTALACOES.md` seção C
 
 **Provar o broker da turma sem placa** (escada E0–E8 adaptada)
 - [x] `teste_sem_instalar.py localhost --sem-tls --anonimo` — **Evidência:** `[SUCESSO]` (21/11, broker de teste na porta 18830)
@@ -336,4 +337,5 @@ Registrar **cada teste em tabela** (o que foi feito, o que se esperava, o que ac
 | 21/11 | Ferramentas da Fase 0 instaladas em `D:\iot\ferramentas` e testadas (ver `INSTALACOES.md`) | Nos manuais, trocar `C:\Program Files\mosquitto` por `D:\iot\ferramentas\mosquitto`. O teste do professor exige `--sem-tls` para o broker local sem TLS. |
 | 21/11 | Componentes comprados (entrega prevista na sex 27/11) | No lab de 25/11 usar a bancada do laboratório |
 | 21/11 | `git init` + `.gitignore`; credenciais próprias (perfil `local`, TLS 8883) criadas e validadas (T-01, T-02 com 12/12); registro de testes e roteiro do Projeto 1 em `testes\ambiente\` | Bug corrigido no script: a saída do openssl entrava no valor de retorno da função (PowerShell). A ACL descarta em silêncio: só o log do broker mostra `Denied PUBLISH`. |
+| 21/11 | Projeto 1 concluído no PC: P1-01 a P1-26, atividades A–D e as 7 questões; material de estudo `docs/estudo/conceitos_mqtt.pdf` | Rede Wi-Fi está como *Public* e não há regra de firewall: resolver na Fase 3, antes de conectar o ESP32 |
 | | | |

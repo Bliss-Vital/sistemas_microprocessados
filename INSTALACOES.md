@@ -62,6 +62,7 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 |---|---|---|---|
 | 1 | 21/11 | **Sketchbook do Arduino IDE** mudou de `c:\Users\lucas\OneDrive\Documentos\Arduino` para `D:\iot\ferramentas\arduino-sketchbook` (linha `directories.user` de `%USERPROFILE%\.arduinoIDE\arduino-cli.yaml`). **Efeito colateral:** enquanto valer, a IDE **não enxerga** suas bibliotecas antigas do OneDrive (MPU6050, MT6701-arduino, Simple FOC) nem os sketches de lá no menu Sketchbook; os arquivos continuam intactos. | Copiar de volta o original: `Copy-Item D:\iot\ferramentas\backup-config\arduino-cli.yaml.original "$HOME\.arduinoIDE\arduino-cli.yaml"` (com a IDE fechada), ou IDE → Preferences → Sketchbook location |
 | 2 | 21/11 | Serviço `mosquitto` com tipo de início alterado de Automático para **Manual** | removido junto com a desinstalação (item B1) |
+| 3 | 21/11 | Arquivo `C:\Users\lucas\mosquitto_lab.conf` (2 linhas, criado no teste P1-21 do manual §13.2) | `Remove-Item "$HOME\mosquitto_lab.conf"` |
 
 <!-- Exemplos esperados nas próximas fases:
 | 1 | | Regra de firewall "Mosquitto 1883 (aula)" | Remove-NetFirewallRule -DisplayName "Mosquitto 1883 (aula)"  (admin) |

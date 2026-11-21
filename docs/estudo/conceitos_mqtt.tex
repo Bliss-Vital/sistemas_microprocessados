@@ -1,0 +1,409 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- cores ----------
+\definecolor{azul}{HTML}{1F5FA8}
+\definecolor{azulclaro}{HTML}{E8F0FA}
+\definecolor{verde}{HTML}{2E7D32}
+\definecolor{verdeclaro}{HTML}{E8F5E9}
+\definecolor{laranja}{HTML}{C45A00}
+\definecolor{laranjaclaro}{HTML}{FFF3E0}
+\definecolor{cinza}{HTML}{555555}
+\definecolor{vermelho}{HTML}{B71C1C}
+
+% ---------- caixas ----------
+\tcbset{before upper=\raggedright}
+\newtcolorbox{viu}{enhanced,breakable,colback=verdeclaro,colframe=verde,
+  fonttitle=\bfseries,title={O que você viu no terminal},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{analogia}{enhanced,breakable,colback=laranjaclaro,colframe=laranja,
+  fonttitle=\bfseries,title={Analogia},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{projeto}{enhanced,breakable,colback=azulclaro,colframe=azul,
+  fonttitle=\bfseries,title={No nosso projeto},boxrule=0.6pt,arc=2pt}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection.}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{cinza}Conceitos de MQTT --- Projeto 1}
+\rhead{\small\color{cinza}Sistemas Microprocessados --- UFABC}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{
+  caixa/.style={draw,rounded corners=3pt,thick,align=center,minimum height=1.2cm,inner sep=6pt},
+  seta/.style={-{Stealth[length=3mm]},thick}
+}
+
+\begin{document}
+
+% ===================== CAPA =====================
+\begin{center}
+{\Huge\bfseries\color{azul} Conceitos de MQTT}\\[4pt]
+{\Large O que está por trás dos testes do Projeto 1}\\[10pt]
+{\color{cinza} Material de estudo --- explicações ligadas ao que foi visto nos terminais
+(\cmd{testes/ambiente/REGISTRO\_TESTES.md})}
+\end{center}
+
+\vspace{4pt}
+\begin{tcolorbox}[colback=white,colframe=cinza,boxrule=0.4pt,arc=2pt,title={Como usar este material},fonttitle=\bfseries,coltitle=white,colbacktitle=cinza]
+Cada seção explica um conceito e mostra onde ele apareceu nos seus testes.
+No final há as \textbf{7 questões do capítulo 14} do manual, com a seção que ajuda a
+responder cada uma. Leia, responda com suas palavras e confira depois.
+\end{tcolorbox}
+
+\tableofcontents
+
+% ===================== 1 =====================
+\section{O modelo: o broker é uma agência de correio}
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.2cm and 1.4cm]
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=3cm] (E) {\textbf{Janela E}\\publicador\\[2pt]\small ``manda isto\\para \cmd{teste}''};
+  \node[caixa,fill=azulclaro,draw=azul,text width=4.2cm,right=2cm of E] (B) {\textbf{BROKER}\\(mosquitto)\\[2pt]\small recebe, confere o tópico\\e entrega a quem assinou};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3cm,right=of B,yshift=0.9cm] (R1) {\textbf{Janela R1}\\assinante de \cmd{teste}};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3cm,right=of B,yshift=-0.9cm] (R2) {\textbf{Janela R2}\\assinante de \cmd{teste}};
+  \draw[seta] (E) -- node[above,font=\small]{PUBLISH} (B);
+  \draw[seta] (B.east) -- (R1.west);
+  \draw[seta] (B.east) -- (R2.west);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Quem envia não conhece quem recebe.} A Janela E só conversa com o broker.
+        Por isso uma publicação chegou em R1 \emph{e} em R2 sem a E saber que existiam duas.
+  \item \textbf{O tópico é o ``endereço'' da mensagem.} O broker só entrega se o tópico
+        casar com o que o assinante pediu.
+  \item \textbf{O broker não guarda mensagens} (a não ser que você peça, com \cmd{-r},
+        seção~\ref{sec:retida}). Se ninguém está assinando naquele instante, a mensagem se perde.
+\end{itemize}
+
+\begin{viu}
+\textbf{P1-15:} \cmd{teste Ola, MQTT!} apareceu nas duas janelas receptoras ao mesmo tempo.\\
+\textbf{Atividade B:} publicado em \cmd{outro} com a R1 assinando \cmd{teste} $\Rightarrow$
+nada chegou. Assinando \cmd{outro} $\Rightarrow$ chegou.
+\end{viu}
+
+\begin{projeto}
+O ESP32 publica uma vez; o Node-RED, o MQTT Explorer e um terminal recebem a mesma
+mensagem ao mesmo tempo. A causa mais comum de ``o ESP32 publica e o painel não recebe''
+é um tópico diferente --- basta uma letra, uma barra ou uma maiúscula.
+\end{projeto}
+
+% ===================== 2 =====================
+\section{A cadeia de verificação: cada comando prova uma coisa só}
+\label{sec:cadeia}
+
+Para uma mensagem chegar, várias coisas precisam estar certas \emph{ao mesmo tempo}.
+O manual testa uma de cada vez, da mais simples para a mais completa:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.6cm] (a) {\cmd{Test-Path}\\\small o arquivo existe?};
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.6cm,right=of a] (b) {\cmd{Get-Service}\\\small o serviço está ligado?};
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.5cm,right=of b] (c) {\cmd{Test-NetConnection}\\\small a porta atende?};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3.3cm,right=of c] (d) {\cmd{mosquitto\_sub/pub}\\\small \textbf{a mensagem chegou?}};
+  \draw[seta] (a)--(b); \draw[seta] (b)--(c); \draw[seta] (c)--(d);
+\end{tikzpicture}
+\end{center}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X X}
+\toprule
+Comando & O que prova & O que \emph{não} prova \\
+\midrule
+\cmd{Test-Path} & o \textbf{arquivo} existe no disco & que o programa funciona ou está rodando \\
+\cmd{Get-Service} & o \textbf{serviço} do Windows está ligado & que escuta na porta certa ou que aceita você \\
+\cmd{Test-NetConnection} & alguém \textbf{atende na porta} (TCP) & que é o Mosquitto, que o tópico está certo, que a mensagem passa \\
+\cmd{sub} + \cmd{pub} & a \textbf{mensagem chegou} & --- é a prova final \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{analogia}
+\cmd{Test-Path} é ver que existe um telefone na mesa. \cmd{Get-Service} é ver que ele está
+ligado na tomada. \cmd{Test-NetConnection} é ouvir alguém atender. Só a conversa prova que a
+mensagem foi entendida.
+\end{analogia}
+
+\begin{viu}
+No broker seguro (porta 8883), a porta respondia --- \cmd{Test-NetConnection} daria
+\cmd{True} --- mas com senha errada ou sem permissão na ACL \textbf{a mensagem não chegava}
+(teste T-02, casos B e C). ``A porta responde'' não é o mesmo que ``a comunicação funciona''.
+\end{viu}
+
+% ===================== 3 =====================
+\section{Serviço: o que acontece agora $\times$ o que acontece ao ligar o PC}
+
+O serviço \cmd{mosquitto} tem \textbf{duas informações independentes}:
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{>{\bfseries}l X}
+\toprule
+\cmd{Status} & o estado \textbf{agora}: \cmd{Running} (ligado) ou \cmd{Stopped} (parado) \\
+\cmd{StartType} & o que o Windows faz \textbf{quando o PC liga}: \cmd{Automatic} (liga sozinho)
+ou \cmd{Manual} (só quando alguém manda --- é o que deixamos, para não gastar recursos à toa) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{analogia}
+\cmd{StartType} é o despertador \emph{programado} para tocar às 7h. \cmd{Status} é se ele
+está tocando \emph{agora}. Estar programado não garante que está tocando: alguém pode ter
+desligado, ou ele pode ter falhado ao tentar tocar.
+\end{analogia}
+
+\begin{viu}
+\textbf{P1-03:} \cmd{Stopped mosquitto Manual}. \textbf{Atividade D:} você mudou o
+\cmd{Status} (\cmd{Running} $\to$ \cmd{Stopped} $\to$ \cmd{Running}) e o
+\cmd{StartType} continuou \cmd{Manual} o tempo todo.
+\end{viu}
+
+% ===================== 4 =====================
+\section{Tópicos e curingas}
+
+Tópicos têm \textbf{níveis} separados por \cmd{/}, como pastas:
+\cmd{laboratorio/sala1/umidade} tem 3 níveis. Os curingas servem \textbf{só para assinar}
+(para publicar, o tópico é sempre concreto):
+
+\begin{itemize}
+  \item \cmd{+} \;=\; \textbf{exatamente um nível} (``qualquer palavra aqui, mas só uma'');
+  \item \cmd{\#} \;=\; \textbf{este nível e tudo abaixo}, de qualquer profundidade.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[
+  lv/.style={draw,rounded corners=2pt,fill=azulclaro,draw=azul,font=\ttfamily\small,inner sep=4pt},
+  ok/.style={text=verde,font=\bfseries\small},
+  no/.style={text=vermelho,font=\bfseries\small},
+  level distance=1.1cm, sibling distance=3.6cm]
+  \node[lv] {laboratorio}
+    child {node[lv] {umidade}}
+    child {node[lv] {temperatura}}
+    child {node[lv] {sala1}
+      child {node[lv] {umidade}}};
+  \node[ok] at (-3.6,-1.65) {casa};
+  \node[ok] at (0,-1.65) {casa};
+  \node[no,align=center] at (3.6,-2.85) {não casa (2 níveis)};
+  \node[no,align=left,anchor=east] at (-1.3,0.0) {\cmd{laboratorio} sozinho:\\não casa (0 níveis)};
+  \node[font=\small,text=cinza] at (0,-3.6) {filtro de assinatura: \cmd{laboratorio/+}};
+\end{tikzpicture}
+\end{center}
+
+\begin{viu}
+\textbf{P1-16:} assinando \cmd{laboratorio/+} e publicando nos três tópicos, só apareceu
+\cmd{laboratorio/umidade um nivel}.
+\end{viu}
+
+\begin{projeto}
+O Node-RED vai assinar \cmd{sensor/eq01/\#} e receber de uma vez os dados
+(\cmd{sensor/eq01/accel/xyz}), o alarme (\cmd{sensor/eq01/alarme}) e o estado
+(\cmd{sensor/eq01/status}).
+\end{projeto}
+
+% ===================== 5 =====================
+\section{Endereços: \texttt{127.0.0.1} sempre quer dizer ``eu mesmo''}
+\label{sec:loopback}
+
+Todo equipamento numa rede tem um endereço IP. O endereço especial \cmd{127.0.0.1}
+(também chamado \cmd{localhost} ou \emph{loopback}) significa sempre \textbf{``este próprio
+aparelho''} --- a conexão nem chega a sair dele.
+
+\begin{center}
+\begin{tikzpicture}
+  \node[caixa,fill=azulclaro,draw=azul,text width=4.2cm] (pc) {\textbf{PC}\\IP na rede: \cmd{192.168.1.7}\\\small \cmd{127.0.0.1} = o próprio PC};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=4.2cm,right=3.2cm of pc] (esp) {\textbf{ESP32}\\IP na rede: \cmd{192.168.1.50} (ex.)\\\small \cmd{127.0.0.1} = o próprio ESP32};
+  \node[draw=cinza,dashed,rounded corners,fit=(pc)(esp),inner sep=12pt,label={[cinza]above:rede Wi-Fi \cmd{192.168.1.x}}] {};
+  \draw[seta,verde] (esp.west) -- node[above,font=\small,text=black]{certo: \cmd{192.168.1.7}} (pc.east);
+  \draw[seta,vermelho] (esp.south) to[out=-60,in=-120,looseness=4] node[below,font=\small,text=vermelho]{\cmd{127.0.0.1} volta para o próprio ESP32} (esp.south west);
+\end{tikzpicture}
+\end{center}
+
+\begin{analogia}
+É como a palavra ``eu'': quando você diz ``eu'', é você; quando outra pessoa diz ``eu'',
+é ela. A palavra é a mesma, o destino muda conforme quem fala.
+\end{analogia}
+
+\begin{viu}
+\textbf{P1-12:} \cmd{InterfaceAlias : Loopback Pseudo-Interface 1} --- a conexão de teste
+nunca saiu do PC.
+\end{viu}
+
+% ===================== 6 =====================
+\section{Para outro aparelho entrar no PC: três barreiras}
+\label{sec:barreiras}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=1.9cm] (esp) {\textbf{ESP32}};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.8cm,right=of esp] (rede) {\textbf{1. Mesma rede}\\\small e IP do PC certo};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.8cm,right=of rede] (fw) {\textbf{2. Firewall}\\\small regra liberando a porta; rede \emph{Privada}};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.8cm,right=of fw] (cfg) {\textbf{3. Broker}\\\small \cmd{listener} de rede + regra de acesso};
+  \node[caixa,fill=azulclaro,draw=azul,text width=1.6cm,right=of cfg] (b) {\textbf{broker}};
+  \draw[seta] (esp)--(rede); \draw[seta] (rede)--(fw); \draw[seta] (fw)--(cfg); \draw[seta] (cfg)--(b);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Mesma rede e endereço certo.} O ESP32 usa o IP do PC na rede
+        (ex.: \cmd{192.168.1.7}), nunca \cmd{127.0.0.1} (seção~\ref{sec:loopback}).
+        Redes de universidade às vezes isolam os aparelhos entre si --- por isso se usa
+        o hotspot do celular.
+  \item \textbf{Firewall do Windows.} Ele bloqueia conexões que \emph{chegam} de fora, a
+        não ser que uma regra libere a porta. Isso depende do tipo de rede:
+        \emph{Pública} = desconfiada; \emph{Privada} = confiável (é onde a regra do
+        manual vale). Antivírus com firewall próprio (ex.: Norton) podem passar por cima
+        das regras do Windows.
+  \item \textbf{O broker precisa aceitar conexões de fora.} Sem arquivo de configuração,
+        o Mosquitto 2.x abre \textbf{só} em \cmd{127.0.0.1} (\emph{local only mode}). Para
+        aceitar a rede, precisa de \cmd{listener 1883} e de uma regra de acesso
+        (senha, ou \cmd{allow\_anonymous true} só em aula).
+\end{enumerate}
+
+\begin{viu}
+\textbf{P1-06:} o \cmd{mosquitto.conf} do serviço estava sem nenhuma linha ativa $\Rightarrow$
+broker em modo local, inacessível de fora. O §13.2 (P1-20 a P1-26) muda isso no PC.
+\end{viu}
+
+% ===================== 7 =====================
+\section{Aspas no PowerShell}
+
+O PowerShell lê o comando \textbf{antes} de entregá-lo ao programa, e as aspas mudam o
+que ele faz com o texto:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+Aspas & O que o PowerShell faz & Exemplo \\
+\midrule
+duplas \cmd{"..."} & troca cada \cmd{\$nome} pelo \textbf{valor da variável} &
+\cmd{"Mensagem \$contador"} $\to$ \cmd{Mensagem 1}, \cmd{Mensagem 2}\ldots\ (desejado) \\
+ & se a variável não existe, troca por \textbf{vazio} &
+\cmd{"\$SYS/broker/version"} $\to$ \cmd{/broker/version} (errado!) \\
+simples \cmd{'...'} & passa o texto \textbf{exatamente como está} &
+\cmd{'\$SYS/broker/version'} $\to$ \cmd{\$SYS/broker/version} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{viu}
+\textbf{P1-17:} com aspas simples apareceu \cmd{mosquitto version 2.1.4}; com aspas duplas,
+nada --- o broker recebeu o pedido de um tópico em que ninguém publica.
+\end{viu}
+
+% ===================== 8 =====================
+\section{Mensagem retida: o último valor fica guardado no broker}
+\label{sec:retida}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.8cm and 2.4cm]
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.8cm] (E) {publica \cmd{25}\\com \cmd{-r}};
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.4cm,right=of E] (B) {\textbf{broker}\\\small guarda: \cmd{teste/retido = 25}};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=3.4cm,right=of B] (R) {assinante \textbf{novo}\\\small (chegou depois, ou a placa deu RST)};
+  \draw[seta] (E)--node[above,font=\small]{1º}(B);
+  \draw[seta] (B)--node[above,font=\small,align=center]{2º: entrega\\na hora}(R);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item Sem \cmd{-r}: só recebe quem estava assinando \emph{naquele instante}.
+  \item Com \cmd{-r}: o broker guarda a \textbf{última} mensagem do tópico e entrega a cada
+        novo assinante, assim que ele assina.
+  \item Fica guardada \textbf{no broker}, não no cliente --- por isso sobrevive ao cliente
+        desligar ou reiniciar.
+  \item É só o \textbf{último valor}, não um histórico. Uma mensagem vazia com \cmd{-r}
+        (\cmd{-n -r}) apaga o valor guardado.
+\end{itemize}
+
+\begin{viu}
+\textbf{P1-18:} \cmd{teste/retido 25} apareceu nas duas assinaturas feitas \emph{depois} da
+publicação; o controle sem \cmd{-r} (\cmd{teste/outro}) não apareceu.
+\textbf{P1-19:} depois do \cmd{-n -r}, nada mais chegou.
+\end{viu}
+
+\begin{projeto}
+O Node-RED publica o limiar em \cmd{config/eq01/threshold} \textbf{com retenção}: quando o
+ESP32 reinicia, ele assina e recebe o limiar na hora, sem ninguém reenviar. O estado
+\cmd{sensor/eq01/status} (LWT) também é retido, para o painel saber se a placa está online
+assim que abre.
+\end{projeto}
+
+% ===================== 9 =====================
+\section{Quando o broker cai: silêncio e reconexão}
+
+\begin{itemize}
+  \item Um assinante já conectado \textbf{não avisa} quando o broker cai: fica em silêncio.
+        Por isso a janela do assinante não serve para saber se o broker está no ar ---
+        quem responde isso é o \cmd{Get-Service}.
+  \item Quando o broker volta, o assinante \textbf{se reconecta sozinho} e renova a
+        assinatura, também sem aviso.
+  \item Enquanto está conectado, o cliente manda de tempos em tempos um ``estou vivo''
+        (\cmd{PINGREQ}) e o broker responde (\cmd{PINGRESP}). É o \emph{keepalive}.
+\end{itemize}
+
+\begin{viu}
+\textbf{P1-14:} \cmd{sending PINGREQ} / \cmd{received PINGRESP}.
+\textbf{Atividade D:} com o serviço parado, a R1 não mostrou nada; depois do
+\cmd{Start-Service}, a mesma R1 recebeu \cmd{voltei}.
+\end{viu}
+
+\begin{projeto}
+O firmware do ESP32 vai reconectar e reassinar sozinho, sem travar a detecção de impacto.
+E, como a queda é silenciosa, usamos o \textbf{LWT} (\emph{Last Will}): a placa deixa
+combinado com o broker que, se ela sumir, ele publica \cmd{offline} em
+\cmd{sensor/eq01/status}.
+\end{projeto}
+
+% ===================== QUESTÕES =====================
+\section{Agora é com você: as 7 questões do capítulo 14}
+
+Responda com suas palavras, em uma ou duas frases. A coluna da direita indica a seção que ajuda.
+
+\renewcommand{\arraystretch}{1.6}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}c X c}
+\toprule
+\# & Questão & Seção \\
+\midrule
+1 & A que pergunta responde cada um destes comandos: \cmd{Test-Path}, \cmd{Get-Service} e
+    \cmd{Test-NetConnection}? Por que nenhuma dessas verificações substitui a chegada de uma
+    mensagem? & \ref{sec:cadeia} \\
+2 & Um serviço aparece com \cmd{StartType} igual a \cmd{Automatic} e \cmd{Status} igual a
+    \cmd{Stopped}. O que se pode concluir? & 3 \\
+3 & Quais destes tópicos correspondem ao filtro \cmd{laboratorio/+}?
+    \cmd{laboratorio}, \cmd{laboratorio/umidade}, \cmd{laboratorio/sala1/umidade} & 4 \\
+4 & Por que uma placa ESP32 não pode usar \cmd{127.0.0.1} como endereço do broker
+    instalado no computador? & \ref{sec:loopback} \\
+5 & Por que o comando com \cmd{-t '\$SYS/broker/version'} usa aspas simples? & 7 \\
+6 & Além de estar em execução, que condições o PC precisa atender para aceitar a conexão
+    da placa? & \ref{sec:barreiras} \\
+7 & Por que uma mensagem retida continua disponível depois do RST da placa? & \ref{sec:retida} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\vspace{6pt}
+{\color{cinza}\small As respostas oficiais estão no Apêndice C do manual
+\emph{MQTT no Windows com o Mosquitto}. Consulte só depois de tentar.}
+
+\end{document}

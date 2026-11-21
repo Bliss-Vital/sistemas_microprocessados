@@ -62,39 +62,39 @@ Resultado do T-02:
 
 | # | Janela | Comando | Esperado | Obtido | OK |
 |---|---|---|---|---|---|
-| P1-01 | qualquer | `Test-Path "D:\iot\ferramentas\mosquitto\mosquitto.exe"` | `True` | | [ ] |
-| P1-02 | qualquer | `Test-Path "D:\iot\ferramentas\mosquitto\mosquitto_pub.exe"`<br>`Test-Path "D:\iot\ferramentas\mosquitto\mosquitto_sub.exe"` | `True` e `True` | | [ ] |
-| P1-03 | qualquer | `Get-Service -Name mosquitto \| Select-Object Status, Name, StartType` | `Stopped mosquitto Manual` | | [ ] |
-| P1-04 | admin | `Start-Service -Name mosquitto`<br>`Get-Service -Name mosquitto` | `Running` | | [ ] |
-| P1-05 | qualquer | `[Environment]::GetEnvironmentVariable("MOSQUITTO_DIR", "Machine")` | `D:\iot\ferramentas\mosquitto` | | [ ] |
-| P1-06 | qualquer | `Select-String -Path "D:\iot\ferramentas\mosquitto\mosquitto.conf" -Pattern '^\s*[^#\s]'` | nada impresso (arquivo original → modo local) | | [ ] |
-| P1-07 | R | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "teste" -v` | fica aguardando, sem erro | | [ ] |
-| P1-08 | E | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -m "Ola, MQTT!"` | na Janela R: `teste Ola, MQTT!` | | [ ] |
-| P1-09 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -m "Segunda mensagem"` | Janela R com 2 linhas | | [ ] |
+| P1-01 | qualquer | `Test-Path "D:\iot\ferramentas\mosquitto\mosquitto.exe"` | `True` | `True` (21/11) | [x] |
+| P1-02 | qualquer | `Test-Path "D:\iot\ferramentas\mosquitto\mosquitto_pub.exe"`<br>`Test-Path "D:\iot\ferramentas\mosquitto\mosquitto_sub.exe"` | `True` e `True` | `True` / `True` | [x] |
+| P1-03 | qualquer | `Get-Service -Name mosquitto \| Select-Object Status, Name, StartType` | `Stopped mosquitto Manual` | `Stopped mosquitto Manual` | [x] |
+| P1-04 | admin | `Start-Service -Name mosquitto`<br>`Get-Service -Name mosquitto` | `Running` | `Running mosquitto Mosquitto Broker`. Na 1ª tentativa os dois comandos foram digitados na mesma linha (`parâmetro 'Name' foi especificado mais de uma vez`): são dois comandos, um por linha. | [x] |
+| P1-05 | qualquer | `[Environment]::GetEnvironmentVariable("MOSQUITTO_DIR", "Machine")` | `D:\iot\ferramentas\mosquitto` | `D:\iot\ferramentas\mosquitto` | [x] |
+| P1-06 | qualquer | `Select-String -Path "D:\iot\ferramentas\mosquitto\mosquitto.conf" -Pattern '^\s*[^#\s]'` | nada impresso (arquivo original → modo local) | nada impresso | [x] |
+| P1-07 | R | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "teste" -v` | fica aguardando, sem erro | ficou aguardando, sem erro | [x] |
+| P1-08 | E | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -m "Ola, MQTT!"` | na Janela R: `teste Ola, MQTT!` | `teste Ola, MQTT!` (refeito em 21/11, junto com o P1-15) | [x] |
+| P1-09 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -m "Segunda mensagem"` | Janela R com 2 linhas | `teste Segunda mensagem` | [x] |
 
 ### Caps. 8–11: envios, diagnóstico, curingas e retenção
 
 | # | Janela | Comando | Esperado | Obtido | OK |
 |---|---|---|---|---|---|
-| P1-10 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -l` e digite 3 linhas (Ctrl+C sai) | cada linha aparece na R | | [ ] |
-| P1-11 | E | laço do §8.2 (`$contador = 1; while ($true) { ... }`), Ctrl+C para parar | `teste Mensagem 1`, `2`, `3`… a cada ~1 s | | [ ] |
-| P1-12 | qualquer | `Test-NetConnection -ComputerName 127.0.0.1 -Port 1883` | `TcpTestSucceeded : True` | | [ ] |
-| P1-13 | qualquer | `Get-NetTCPConnection -LocalPort 1883 -State Listen \| ForEach-Object { Get-Process -Id $_.OwningProcess }` | processo `mosquitto` | | [ ] |
-| P1-14 | R | Ctrl+C e depois `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "teste" -v -d` | `received CONNACK (0)` e `received SUBACK` | | [ ] |
-| P1-15 | 2ª R | mesma assinatura em outra janela e publicar uma vez | as **duas** janelas recebem | | [ ] |
-| P1-16 | R | `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "laboratorio/+" -v`; publicar em `laboratorio`, `laboratorio/umidade` e `laboratorio/sala1/umidade` | só `laboratorio/umidade` chega | | [ ] |
-| P1-17 | R | `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t '$SYS/broker/version' -v` | `mosquitto version 2.1.4` | | [ ] |
-| P1-18 | E, depois R | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste/retido" -m "25" -r` e **depois** assinar `teste/retido` | `teste/retido 25` mesmo publicado antes | | [ ] |
-| P1-19 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste/retido" -n -r` e assinar de novo | não chega mais nada | | [ ] |
+| P1-10 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -l` e digite 3 linhas (Ctrl+C sai) | cada linha aparece na R | `teste linha 1` · `teste linha 2` · `teste linha 3`. Antes, `-1` (número um) deu `Unknown option '-1'`: a opção é a letra L. | [x] |
+| P1-11 | E | `$contador = 1; while ($true) { .\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste" -m "Mensagem $contador"; $contador++; Start-Sleep -Seconds 1 }`, e Ctrl+C para parar | `teste Mensagem 1`, `2`, `3`… a cada ~1 s | `teste Mensagem 1` … `teste Mensagem 6`, parado com Ctrl+C. Antes: `...` digitado literalmente gerou `O termo '...' não é reconhecido` em laço, e `{}` vazio deixou a janela parada. | [x] |
+| P1-12 | qualquer | `Test-NetConnection -ComputerName 127.0.0.1 -Port 1883` | `TcpTestSucceeded : True` | `InterfaceAlias : Loopback Pseudo-Interface 1` · `TcpTestSucceeded : True` | [x] |
+| P1-13 | qualquer | `Get-NetTCPConnection -LocalPort 1883 -State Listen \| ForEach-Object { Get-Process -Id $_.OwningProcess }` | processo `mosquitto` | `mosquitto` (Id 13692), em 2 linhas: um listener IPv4 e um IPv6, do mesmo processo | [x] |
+| P1-14 | R | Ctrl+C e depois `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "teste" -v -d` | `received CONNACK (0)` e `received SUBACK` | `Client (null) received CONNACK (0)` · `received SUBACK` · `Subscribed (mid: 1): 0` · depois, `sending PINGREQ` / `received PINGRESP` (keepalive a cada 60 s) | [x] |
+| P1-15 | 2ª R | mesma assinatura em outra janela e publicar uma vez | as **duas** janelas recebem | `teste Ola, MQTT!` em R1 **e** em R2 | [x] |
+| P1-16 | R | `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t "laboratorio/+" -v`; publicar em `laboratorio`, `laboratorio/umidade` e `laboratorio/sala1/umidade` | só `laboratorio/umidade` chega | só `laboratorio/umidade um nivel`; `laboratorio` e `laboratorio/sala1/umidade` não chegaram | [x] |
+| P1-17 | R | `.\mosquitto_sub.exe -h 127.0.0.1 -p 1883 -t '$SYS/broker/version' -v` | `$SYS/broker/version mosquitto version 2.1.4`. Com aspas **duplas** não chegou nada: o PowerShell troca `$SYS` pelo valor de uma variável inexistente (vazio), e a assinatura vira `/broker/version`. | [x] |
+| P1-18 | E, depois R | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste/retido" -m "25" -r` e **depois** assinar `teste/retido` | `teste/retido 25` mesmo publicado antes | `teste/retido 25` nas **duas** assinaturas feitas depois da publicação. Controle sem `-r` (`teste/outro 30`): não chegou nada. | [x] |
+| P1-19 | E | `.\mosquitto_pub.exe -h 127.0.0.1 -p 1883 -t "teste/retido" -n -r` e assinar de novo | não chega mais nada | nada chegou em ~5 s: o valor retido foi apagado | [x] |
 
 ### Cap. 14: atividades A–D
 
 | # | Atividade | Esperado | Obtido | OK |
 |---|---|---|---|---|
-| A | Publicar `Mensagem de <seu nome sem acento>` no tópico `teste` | a linha aparece na R | | [ ] |
-| B | Com a R em `teste`, publicar em `outro`; depois mudar a R para `outro` e publicar de novo | 1ª não chega; 2ª chega | | [ ] |
-| C | Reescrever o laço para parar sozinho após 5 envios | `Mensagem 1` … `Mensagem 5` e o prompt volta | | [ ] |
-| D | (1) parar só a R e rodar `Get-Service mosquitto`<br>(2) `Stop-Service mosquitto` (admin) e consultar<br>(3) `Start-Service` e reabrir a R | (1) `Running` (2) `Stopped` (3) `Running` e a R volta a receber | | [ ] |
+| A | Publicar `Mensagem de <seu nome sem acento>` no tópico `teste` | a linha aparece na R | `teste/atividade Lucas`. Feito no tópico `teste/atividade` e com o texto `Lucas`; o enunciado pede `teste` e `Mensagem de Lucas`. O comportamento é o mesmo. | [x] |
+| B | Com a R em `teste`, publicar em `outro`; depois mudar a R para `outro` e publicar de novo | 1ª não chega; 2ª chega | 1ª (R em `teste`, publicação em `outro`): nada. 2ª (R assinando `outro`): a mensagem apareceu. | [x] |
+| C | Reescrever o laço para parar sozinho após 5 envios | `Mensagem 1` … `Mensagem 5` e o prompt volta | Com `while ($contador -le 5) { ... }`: `teste/repeticao Mensagem 1` … `teste/repeticao Mensagem 5`, e o prompt voltou sozinho na E | [x] |
+| D | (1) parar só a R e rodar `Get-Service mosquitto`<br>(2) `Stop-Service mosquitto` (admin) e consultar<br>(3) `Start-Service` e reabrir a R | (1) `Running` (2) `Stopped` (3) `Running` e a R volta a receber | (1) `Running` (2) `Stopped`; a R1 não mostrou nada, nenhum aviso de queda (3) `Running`, e a R1, que ficou aberta o tempo todo, recebeu `teste voltei`: reconectou e renovou a assinatura sem aviso | [x] |
 
 <details><summary>Dica para a atividade C (só abra depois de tentar)</summary>
 
@@ -105,19 +105,19 @@ Troque `while ($true)` por uma condição sobre `$contador`, ou use
 ### Questões para estudo (cap. 14; conferir com o Apêndice C)
 
 1. O que cada comando responde: `Test-Path`, `Get-Service` e `Test-NetConnection`? Por que nenhum substitui a chegada da mensagem?
-   - R:
+   - R: `Test-Path` verifica se o arquivo existe; `Get-Service`, se o serviço está ligado; `Test-NetConnection`, se a porta responde. Nenhuma garante que o sistema funciona de fato: são condições necessárias, verificadas uma a uma, para que a comunicação possa ocorrer. ✔
 2. Se `StartType = Automatic` e `Status = Stopped`, o que se conclui?
-   - R:
+   - R: O serviço está configurado para iniciar sozinho, mas **agora** está parado: falhou ao iniciar ou alguém mandou parar. `Automatic` não significa `Running`. ✔
 3. Quais tópicos casam com `laboratorio/+`? (`laboratorio`, `laboratorio/umidade`, `laboratorio/sala1/umidade`)
-   - R:
+   - R: Só `laboratorio/umidade`: o `+` vale para exatamente um nível. ✔
 4. Por que o ESP32 não pode usar `127.0.0.1` para chegar ao broker do PC?
-   - R:
+   - R: No ESP32, `127.0.0.1` aponta para o próprio ESP32, e a conexão nunca sai da placa. Ele precisa usar o IP do PC na rede. ✔
 5. Por que `-t '$SYS/broker/version'` usa aspas simples?
-   - R:
+   - R: Para o PowerShell passar o texto exatamente como está escrito. Com aspas duplas, ele trocaria `$SYS` pelo valor de uma variável inexistente (vazio), e a assinatura viraria `/broker/version`. ✔
 6. Além de estar rodando, o que o PC precisa para aceitar a placa?
-   - R:
+   - R: (1) Estar na mesma rede que a placa (por isso o hotspot), e a placa usar o IP do PC. (2) O broker configurado para escutar na rede (`listener 1883`) e com uma regra de acesso (`allow_anonymous true` em aula, ou usuário e senha). (3) O firewall liberando a porta, com a rede como *Privada*. *A 1ª versão citava só o item 1.* ✔
 7. Por que uma mensagem retida continua lá depois do RST da placa?
-   - R:
+   - R: Porque ela foi publicada com `-r` e fica guardada **no broker**, não na placa. O RST apaga só a memória do ESP32. Quando a placa volta e assina o tópico de novo, o broker entrega o último valor guardado. ✔
 
 ### §13.2: broker aberto à rede local (sem placa, só a parte do PC)
 
@@ -127,13 +127,13 @@ Troque `while ($true)` por uma condição sobre `$contador`, ou use
 
 | # | Janela | Comando | Esperado | Obtido | OK |
 |---|---|---|---|---|---|
-| P1-20 | admin | `Stop-Service -Name mosquitto` (libera a 1883) | `Stopped` | | [ ] |
-| P1-21 | qualquer | ver bloco abaixo da tabela | arquivo criado | | [ ] |
-| P1-22 | B | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto.exe -c "$HOME\mosquitto_lab.conf" -v` | `Config loaded from ...` e **sem** `local only mode` (ver nota do firewall abaixo) | | [ ] |
-| P1-23 | qualquer | `ipconfig`: anotar o IPv4 do Wi-Fi | IP do PC (hoje 192.168.1.7) | | [ ] |
-| P1-24 | qualquer | `Test-NetConnection -ComputerName <IP_DO_PC> -Port 1883` | `TcpTestSucceeded : True` | | [ ] |
-| P1-25 | qualquer | `Get-NetConnectionProfile` (só olhar; não alterar agora) | anotar `NetworkCategory` | | [ ] |
-| P1-26 | B | Ctrl+C na Janela B | broker encerrado | | [ ] |
+| P1-20 | admin | `Stop-Service -Name mosquitto` (libera a 1883) | `Stopped` | `Stopped mosquitto Mosquitto Broker` | [x] |
+| P1-21 | qualquer | ver bloco abaixo da tabela | arquivo criado | `Get-Content` → `listener 1883` / `allow_anonymous true` | [x] |
+| P1-22 | B | `cd D:\iot\ferramentas\mosquitto`<br>`.\mosquitto.exe -c "$HOME\mosquitto_lab.conf" -v` | `Config loaded from ...` e **sem** `local only mode` (ver nota do firewall abaixo) | `Config loaded from C:\Users\lucas\mosquitto_lab.conf.` · `Opening ipv4 listen socket on port 1883.` · `mosquitto version 2.1.4 running`, **sem** `local only mode`. Nenhuma regra de firewall foi criada para o `mosquitto.exe` (conferido 21/11). | [x] |
+| P1-23 | qualquer | `ipconfig`: anotar o IPv4 do Wi-Fi | IP do PC (hoje 192.168.1.7) | IPv4 do Wi-Fi: `192.168.1.7` | [x] |
+| P1-24 | qualquer | `Test-NetConnection -ComputerName <IP_DO_PC> -Port 1883` | `TcpTestSucceeded : True` | `TcpTestSucceeded : True` em `192.168.1.7`. Bônus: com `-h 192.168.1.7` no sub e no pub, `teste pela rede` chegou na R. | [x] |
+| P1-25 | qualquer | `Get-NetConnectionProfile` (só olhar; não alterar agora) | anotar `NetworkCategory` | `Wi-Fi` → `NetworkCategory : Public` (conferido 21/11). Para o ESP32, mudar para *Private* na Fase 3. | [x] |
+| P1-26 | B | Ctrl+C na Janela B | broker encerrado | Broker encerrado; `Test-NetConnection 127.0.0.1 -Port 1883` → `TcpTestSucceeded : False` (porta livre). Serviço continua `Stopped` / `Manual`. | [x] |
 
 Comando do P1-21 (copie inteiro):
 
