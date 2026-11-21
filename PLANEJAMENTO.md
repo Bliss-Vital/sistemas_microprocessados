@@ -215,13 +215,13 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [x] `config.h` **gerado** do perfil ativo por `broker_local\gerar_config.ps1` (Wi-Fi em `D:\iot\segredos\wifi.json`); `-Wokwi` gera a versão sem senhas
 
 **Simulação**
-- [ ] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32 DevKit V1 (a placa padrão do Wokwi) + MPU6050 + LED + buzzer — arquivos prontos com `wokwi\preparar_wokwi.ps1` (circuito em `wokwi\diagram.json`)
+- [x] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32 DevKit V1 (a placa padrão do Wokwi) + MPU6050 + LED + buzzer — arquivos prontos com `wokwi\preparar_wokwi.ps1` (circuito em `wokwi\diagram.json`)
 - [x] No Wokwi, usar o perfil **público** (`broker.hivemq.com:1883`, prefixo único aleatório em `D:\iot\segredos\wokwi-prefixo.txt`) — **sem nenhuma senha** (conferido no `config.h` gerado)
-- [ ] **Evidência:** ao mover o slider do MPU no Wokwi, o alarme dispara, o LED acende e a mensagem aparece no MQTT Explorer
+- [x] **Evidência:** ao mover o slider do MPU no Wokwi, o alarme dispara, o LED acende e a mensagem aparece no MQTT Explorer (W-01 a W-12 em `testes\firmware\REGISTRO_WOKWI.md`)
 
 ### Fase 2 — Node-RED e notificação, sem hardware (qua 25/11 → seg 30/11)
 
-- [ ] `sim_mpu.py`: publica `accel/xyz` a 10 Hz com ruído, injeta impactos (tecla ou intervalo aleatório), publica `alarme` e assina `threshold` (imita o ESP32)
+- [x] `sim_mpu.py`: publica `accel/xyz` a 10 Hz com ruído, injeta impactos (tecla ou intervalo aleatório), publica `alarme` e assina `threshold` (imita o ESP32) — usa a `deteccao.h` do firmware via DLL; SIM-01 a SIM-07 em `testes\simulador\REGISTRO_SIMULADOR.md` (21/11)
 - [ ] Fluxo base (manual Node-RED caps. 3–6): nó broker com TLS + `ca.crt` + "Verify server certificate" — **Evidência:** `connected` verde
 - [ ] Editor restrito a `uiHost: "127.0.0.1"` (manual VPS §10.1)
 - [ ] Dashboard:
@@ -348,4 +348,5 @@ Registrar **cada teste em tabela** (o que foi feito, o que se esperava, o que ac
 | 21/11 | `git init` + `.gitignore`; credenciais próprias (perfil `local`, TLS 8883) criadas e validadas (T-01, T-02 com 12/12); registro de testes e roteiro do Projeto 1 em `testes\ambiente\` | Bug corrigido no script: a saída do openssl entrava no valor de retorno da função (PowerShell). A ACL descarta em silêncio: só o log do broker mostra `Denied PUBLISH`. |
 | 21/11 | Projeto 1 concluído no PC: P1-01 a P1-26, atividades A–D e as 7 questões; material de estudo `docs/estudo/conceitos_mqtt.pdf` | Rede Wi-Fi está como *Public* e não há regra de firewall: resolver na Fase 3, antes de conectar o ESP32 |
 | 21/11 | Repositório privado no GitHub: `FOGUETE-1995/sistemas_microprocessados` (push da branch `main`) | Segredos, material do professor e dados brutos ficam fora pelo `.gitignore` (conferido antes do push) |
+| 21/11 | Fase 1 concluída: detecção (22/22 no PC), firmware v1 (compila sem avisos, 80% flash), Wokwi W-01 a W-12, simulador SIM-01 a SIM-07 | Defeito achado no Wokwi e corrigido: estado de alarme retido ficava desatualizado após queda. Placa trocada para ESP32 DevKit V1. |
 | | | |
