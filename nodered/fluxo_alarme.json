@@ -1,0 +1,783 @@
+[
+    {
+        "id": "aba_alarme",
+        "type": "tab",
+        "label": "Alarme IoT",
+        "disabled": false,
+        "info": "Painel do alarme de impacto IoT.\n\nCredenciais e topicos vem do perfil ativo (D:\\iot\\segredos) por variaveis de ambiente: iniciar com nodered\\iniciar_node_red.ps1."
+    },
+    {
+        "id": "tls_ca",
+        "type": "tls-config",
+        "name": "CA do perfil ativo",
+        "cert": "",
+        "key": "",
+        "ca": "${MQTT_CA}",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "broker_mqtt",
+        "type": "mqtt-broker",
+        "name": "Broker (perfil ativo)",
+        "broker": "${MQTT_HOST}",
+        "port": "${MQTT_PORTA}",
+        "tls": "tls_ca",
+        "clientid": "${NR_CLIENTID}",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "30",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "ui_base",
+        "type": "ui-base",
+        "name": "Alarme IoT",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "ui_tema",
+        "type": "ui-theme",
+        "name": "Tema UFABC",
+        "colors": {
+            "surface": "#1F5FA8",
+            "primary": "#1F5FA8",
+            "bgPage": "#f4f6f9",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "6px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "ui_pagina",
+        "type": "ui-page",
+        "name": "Alarme de impacto",
+        "ui": "ui_base",
+        "path": "/alarme",
+        "icon": "bell-ring",
+        "layout": "grid",
+        "theme": "ui_tema",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ]
+    },
+    {
+        "id": "g_estado",
+        "type": "ui-group",
+        "name": "Estado",
+        "page": "ui_pagina",
+        "width": "4",
+        "height": "1",
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_mag",
+        "type": "ui-group",
+        "name": "Magnitude",
+        "page": "ui_pagina",
+        "width": "4",
+        "height": "1",
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_limiar",
+        "type": "ui-group",
+        "name": "Limiar de alarme",
+        "page": "ui_pagina",
+        "width": "4",
+        "height": "1",
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_acel",
+        "type": "ui-group",
+        "name": "Aceleração (últimos 60 s)",
+        "page": "ui_pagina",
+        "width": "12",
+        "height": "1",
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_hist",
+        "type": "ui-group",
+        "name": "Histórico de eventos",
+        "page": "ui_pagina",
+        "width": "12",
+        "height": "1",
+        "order": 5,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "in_dados",
+        "type": "mqtt in",
+        "z": "aba_alarme",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "fn_dados"
+            ]
+        ],
+        "name": "dados (10 Hz)",
+        "topic": "${TOPICO_DADOS}",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "broker_mqtt",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0
+    },
+    {
+        "id": "fn_dados",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 380,
+        "y": 80,
+        "wires": [
+            [
+                "ui_grafico"
+            ],
+            [
+                "ui_medidor"
+            ],
+            [
+                "ui_latencia"
+            ]
+        ],
+        "name": "eixos, |a| e latência",
+        "func": "// Uma mensagem {ax, ay, az, mag, ts} vira:\n//  saida 1: tres pontos para o grafico (um por eixo; o topic e a serie)\n//  saida 2: a magnitude para o medidor\n//  saida 3: a latencia media (agora - ts) das ultimas 10 mensagens\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null || typeof d.mag !== \"number\") {\n    node.status({fill: \"red\", shape: \"ring\", text: \"mensagem invalida\"});\n    return null;\n}\nconst eixos = [\n    {topic: \"Ax\", payload: d.ax},\n    {topic: \"Ay\", payload: d.ay},\n    {topic: \"Az\", payload: d.az}\n];\nconst medidor = {payload: Number(d.mag.toFixed(2))};\n\n// ts so e hora de verdade depois do NTP (ms desde 1970 > 10^12)\nlet latencia = null;\nif (typeof d.ts === \"number\" && d.ts > 1e12) {\n    const amostras = context.get(\"lat\") || [];\n    amostras.push(Date.now() - d.ts);\n    while (amostras.length > 10) amostras.shift();\n    context.set(\"lat\", amostras);\n    const media = amostras.reduce((a, b) => a + b, 0) / amostras.length;\n    latencia = {payload: Math.round(media) + \" ms\"};\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"|a| = \" + d.mag.toFixed(2) + \" g\"});\nreturn [eixos, medidor, latencia];",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "ui_grafico",
+        "type": "ui-chart",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 40,
+        "wires": [
+            []
+        ],
+        "group": "g_acel",
+        "name": "gráfico Ax Ay Az",
+        "label": "Aceleração (g)",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "g",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 0,
+        "showLegend": true,
+        "removeOlder": "60",
+        "removeOlderUnit": "1",
+        "removeOlderPoints": "",
+        "colors": [
+            "#1F5FA8",
+            "#C45A00",
+            "#2E7D32",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5",
+            "#888888"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 12,
+        "height": 6,
+        "className": "",
+        "interpolation": "linear"
+    },
+    {
+        "id": "ui_medidor",
+        "type": "ui-gauge",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 80,
+        "wires": [],
+        "group": "g_mag",
+        "name": "medidor |a|",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 4,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "|a|",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "g",
+        "icon": "",
+        "prefix": "",
+        "suffix": "g",
+        "min": 0,
+        "max": 8,
+        "segments": [
+            {
+                "from": "0",
+                "color": "#2E7D32"
+            },
+            {
+                "from": "2.2",
+                "color": "#F9A825"
+            },
+            {
+                "from": "2.5",
+                "color": "#B71C1C"
+            }
+        ],
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": ""
+    },
+    {
+        "id": "ui_latencia",
+        "type": "ui-text",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 120,
+        "wires": [],
+        "group": "g_mag",
+        "name": "latência",
+        "order": 2,
+        "width": 4,
+        "height": 1,
+        "label": "Latência placa → painel",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg"
+    },
+    {
+        "id": "in_status",
+        "type": "mqtt in",
+        "z": "aba_alarme",
+        "x": 140,
+        "y": 200,
+        "wires": [
+            [
+                "fn_status"
+            ]
+        ],
+        "name": "status (LWT)",
+        "topic": "${TOPICO_STATUS}",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "broker_mqtt",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0
+    },
+    {
+        "id": "fn_status",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "ui_status"
+            ],
+            [
+                "link_telegram"
+            ]
+        ],
+        "name": "online/offline",
+        "func": "// \"online\" / \"offline\" (o \"offline\" pode vir do proprio broker, pelo LWT)\nconst online = String(msg.payload).trim() === \"online\";\nconst hora = new Date().toLocaleTimeString(\"pt-BR\");\nflow.set(\"placaOnline\", online);\nnode.status({fill: online ? \"green\" : \"grey\", shape: \"dot\", text: (online ? \"online\" : \"offline\") + \" \" + hora});\nmsg.payload = {online: online, desde: hora};\n// saida 2: aviso para o Telegram (so na mudanca)\nconst antes = context.get(\"antes\");\ncontext.set(\"antes\", online);\nconst aviso = (antes === undefined || antes === online) ? null :\n    {payload: online ? \"✅ Placa ONLINE novamente (\" + hora + \")\" : \"📴 Placa OFFLINE (\" + hora + \")\"};\nreturn [msg, aviso];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "ui_status",
+        "type": "ui-template",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 200,
+        "wires": [
+            []
+        ],
+        "group": "g_estado",
+        "page": "",
+        "ui": "",
+        "name": "placa online/offline",
+        "order": 2,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n  <div class=\"caixa\" :style=\"{ background: cor }\">\n    <div class=\"titulo\">{{ titulo }}</div>\n    <div class=\"detalhe\" v-if=\"msg && msg.payload\">desde {{ msg.payload.desde }}</div>\n  </div>\n</template>\n\n<script>\nexport default {\n  computed: {\n    online () { return !!(this.msg && this.msg.payload && this.msg.payload.online) },\n    temDado () { return !!(this.msg && this.msg.payload) },\n    cor () { return !this.temDado ? '#9e9e9e' : (this.online ? '#2E7D32' : '#616161') },\n    titulo () { return !this.temDado ? 'Placa: sem notícia' : (this.online ? 'Placa ONLINE' : 'Placa OFFLINE') }\n  }\n}\n</script>\n\n<style scoped>\n.caixa { color: white; padding: 10px; border-radius: 6px; text-align: center; }\n.titulo { font-size: 1.2em; font-weight: bold; }\n.detalhe { font-size: 0.85em; opacity: 0.9; }\n</style>",
+        "storeOutMessages": true,
+        "passthru": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": ""
+    },
+    {
+        "id": "in_alarme",
+        "type": "mqtt in",
+        "z": "aba_alarme",
+        "x": 140,
+        "y": 300,
+        "wires": [
+            [
+                "fn_alarme"
+            ]
+        ],
+        "name": "alarme (retido)",
+        "topic": "${TOPICO_ALARME}",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "broker_mqtt",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0
+    },
+    {
+        "id": "fn_alarme",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 380,
+        "y": 300,
+        "wires": [
+            [
+                "ui_indicador"
+            ],
+            [
+                "ui_historico"
+            ],
+            [
+                "link_telegram"
+            ]
+        ],
+        "name": "estado e histórico",
+        "func": "// {estado: \"ALARME\"|\"NORMAL\", mag, limiar, n, ts}\n//  saida 1: indicador (cartao vermelho/verde)\n//  saida 2: tabela do historico (lista completa, mais recente primeiro)\n//  saida 3: texto para o Telegram (so em alarme NOVO)\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null || !d.estado) return null;\n\n// hora: a da placa se o NTP ja sincronizou; senao, a de chegada aqui\nconst daPlaca = typeof d.ts === \"number\" && d.ts > 1e12;\nconst quando = new Date(daPlaca ? d.ts : Date.now());\nconst hora = quando.toLocaleString(\"pt-BR\");\n\nconst indicador = {payload: {estado: d.estado, mag: d.mag, limiar: d.limiar, hora: hora}};\n\n// A placa republica o estado a cada (re)conexao (W-09). So entra no\n// historico o que for NOVO: outro numero de alarme ou outro estado.\nconst chave = d.n + \":\" + d.estado;\nconst ultima = flow.get(\"ultimaChave\", \"arquivo\");\nif (chave === ultima) return [indicador, null, null];\nflow.set(\"ultimaChave\", chave, \"arquivo\");\n\n// Republicacao de NORMAL com n = 0 (placa reiniciou): nao e evento\nif (d.estado === \"NORMAL\" && d.n === 0) return [indicador, null, null];\n\nconst hist = flow.get(\"historico\", \"arquivo\") || [];\nhist.unshift({\n    \"Data e hora\": hora + (daPlaca ? \"\" : \" *\"),\n    \"Evento\": d.estado === \"ALARME\" ? \"⚠ Impacto\" : \"Fim do alarme\",\n    \"|a| (g)\": Number(d.mag).toFixed(2),\n    \"Limiar (g)\": Number(d.limiar).toFixed(2),\n    \"Nº\": d.n\n});\nwhile (hist.length > 50) hist.pop();\nflow.set(\"historico\", hist, \"arquivo\");\n\nlet telegram = null;\nif (d.estado === \"ALARME\") {\n    telegram = {payload: \"⚠️ Impacto detectado: \" + Number(d.mag).toFixed(2).replace(\".\", \",\") +\n        \" g às \" + quando.toLocaleTimeString(\"pt-BR\") + \" (limiar \" +\n        Number(d.limiar).toFixed(2).replace(\".\", \",\") + \" g, alarme nº \" + d.n + \")\"};\n}\nreturn [indicador, {payload: hist}, telegram];",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "ui_indicador",
+        "type": "ui-template",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 280,
+        "wires": [
+            []
+        ],
+        "group": "g_estado",
+        "page": "",
+        "ui": "",
+        "name": "indicador de alarme",
+        "order": 1,
+        "width": "4",
+        "height": "2",
+        "head": "",
+        "format": "<template>\n  <div class=\"caixa\" :style=\"{ background: cor }\">\n    <div class=\"titulo\">{{ titulo }}</div>\n    <div class=\"detalhe\" v-if=\"temDado\">\n      |a| = {{ fmt(msg.payload.mag) }} g · limiar {{ fmt(msg.payload.limiar) }} g<br>{{ msg.payload.hora }}\n    </div>\n  </div>\n</template>\n\n<script>\nexport default {\n  methods: {\n    fmt (v) { return (typeof v === 'number') ? v.toFixed(2).replace('.', ',') : '-' }\n  },\n  computed: {\n    temDado () { return !!(this.msg && this.msg.payload && this.msg.payload.estado) },\n    alarme () { return this.temDado && this.msg.payload.estado === 'ALARME' },\n    cor () { return !this.temDado ? '#9e9e9e' : (this.alarme ? '#B71C1C' : '#2E7D32') },\n    titulo () { return !this.temDado ? 'Aguardando dados…' : (this.alarme ? '⚠ IMPACTO!' : '✔ Normal') }\n  }\n}\n</script>\n\n<style scoped>\n.caixa { color: white; padding: 14px; border-radius: 6px; text-align: center; transition: background 0.3s; }\n.titulo { font-size: 1.7em; font-weight: bold; }\n.detalhe { font-size: 0.9em; opacity: 0.95; margin-top: 4px; }\n</style>",
+        "storeOutMessages": true,
+        "passthru": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": ""
+    },
+    {
+        "id": "ui_historico",
+        "type": "ui-table",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 320,
+        "wires": [],
+        "group": "g_hist",
+        "name": "histórico",
+        "label": "",
+        "order": 1,
+        "width": 12,
+        "height": 0,
+        "maxrows": 10,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "className": ""
+    },
+    {
+        "id": "ini_hist",
+        "type": "inject",
+        "z": "aba_alarme",
+        "x": 150,
+        "y": 380,
+        "wires": [
+            [
+                "fn_carrega_hist"
+            ]
+        ],
+        "name": "ao iniciar",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": ""
+    },
+    {
+        "id": "fn_carrega_hist",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 380,
+        "y": 380,
+        "wires": [
+            [
+                "ui_historico"
+            ]
+        ],
+        "name": "carrega histórico",
+        "func": "const h = flow.get(\"historico\", \"arquivo\") || [];\nreturn {payload: h};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "in_limiar",
+        "type": "mqtt in",
+        "z": "aba_alarme",
+        "x": 140,
+        "y": 480,
+        "wires": [
+            [
+                "fn_limiar_in"
+            ]
+        ],
+        "name": "limiar retido (sincroniza o slider)",
+        "topic": "${TOPICO_LIMIAR}",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "broker_mqtt",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0
+    },
+    {
+        "id": "fn_limiar_in",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 420,
+        "y": 480,
+        "wires": [
+            [
+                "ui_slider"
+            ]
+        ],
+        "name": "texto -> número",
+        "func": "const v = parseFloat(String(msg.payload).replace(\",\", \".\"));\nif (!isFinite(v)) return null;\nreturn {payload: v};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "ui_slider",
+        "type": "ui-slider",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 480,
+        "wires": [
+            [
+                "fn_limiar_out"
+            ]
+        ],
+        "group": "g_limiar",
+        "name": "slider do limiar",
+        "label": "Limiar (g)",
+        "tooltip": "",
+        "order": 1,
+        "width": 4,
+        "height": 1,
+        "passthru": false,
+        "outs": "end",
+        "topic": "topic",
+        "topicType": "msg",
+        "thumbLabel": "true",
+        "showTicks": "false",
+        "min": 1.2,
+        "max": 8,
+        "step": 0.1,
+        "className": "",
+        "iconPrepend": "",
+        "iconAppend": "",
+        "color": "",
+        "colorTrack": "",
+        "colorThumb": "",
+        "showTextField": true
+    },
+    {
+        "id": "fn_limiar_out",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 860,
+        "y": 480,
+        "wires": [
+            [
+                "out_limiar"
+            ],
+            [
+                "ui_ack"
+            ]
+        ],
+        "name": "pedido de limiar",
+        "func": "// Slider -> pedido de novo limiar. \"Comandar nao e confirmar\": fica\n// PENDENTE ate a placa responder no topico threshold/ack.\nconst v = Number(msg.payload);\nif (!isFinite(v)) return null;\nconst pedido = v.toFixed(2);\nflow.set(\"limiarPedido\", pedido);\nnode.status({fill: \"yellow\", shape: \"ring\", text: \"pedido \" + pedido + \" g\"});\nreturn [\n    {payload: pedido},                                                  // MQTT (retido)\n    {payload: \"⏳ pedido \" + pedido.replace(\".\", \",\") + \" g, aguardando a placa…\"}   // texto\n];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "out_limiar",
+        "type": "mqtt out",
+        "z": "aba_alarme",
+        "x": 1080,
+        "y": 460,
+        "name": "config/<eq>/threshold",
+        "topic": "${TOPICO_LIMIAR}",
+        "qos": "1",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker_mqtt"
+    },
+    {
+        "id": "in_ack",
+        "type": "mqtt in",
+        "z": "aba_alarme",
+        "x": 140,
+        "y": 560,
+        "wires": [
+            [
+                "fn_ack"
+            ]
+        ],
+        "name": "ack da placa",
+        "topic": "${TOPICO_ACK}",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "broker_mqtt",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0
+    },
+    {
+        "id": "fn_ack",
+        "type": "function",
+        "z": "aba_alarme",
+        "x": 380,
+        "y": 560,
+        "wires": [
+            [
+                "ui_ack"
+            ],
+            [
+                "ui_medidor"
+            ]
+        ],
+        "name": "confirmação",
+        "func": "// {limiar, aceito, ts}: o que a placa REALMENTE aplicou\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null || typeof d.limiar !== \"number\") return null;\nconst lim = d.limiar.toFixed(2).replace(\".\", \",\");\nconst txt = d.aceito ? \"✔ placa aplicou \" + lim + \" g\"\n                     : \"✖ placa recusou o pedido; continua em \" + lim + \" g\";\nnode.status({fill: d.aceito ? \"green\" : \"red\", shape: \"dot\", text: txt});\n// medidor: faixa amarela a partir do rearme (L - 0,3) e vermelha a partir do limiar\nconst L = d.limiar, H = Math.min(0.3, Math.max(L - 1.1, 0));\nconst faixas = {ui_update: {segments: [\n    {from: 0, color: \"#2E7D32\"}, {from: Number((L - H).toFixed(2)), color: \"#F9A825\"},\n    {from: L, color: \"#B71C1C\"}]}};\nreturn [{payload: txt}, faixas];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "ui_ack",
+        "type": "ui-text",
+        "z": "aba_alarme",
+        "x": 640,
+        "y": 560,
+        "wires": [],
+        "group": "g_limiar",
+        "name": "confirmação do limiar",
+        "order": 2,
+        "width": 4,
+        "height": 1,
+        "label": "",
+        "format": "{{msg.payload}}",
+        "layout": "row-left",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg"
+    },
+    {
+        "id": "link_telegram",
+        "type": "debug",
+        "z": "aba_alarme",
+        "x": 880,
+        "y": 260,
+        "wires": [],
+        "name": "→ Telegram (parte 2)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto"
+    }
+]

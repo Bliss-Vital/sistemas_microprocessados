@@ -222,14 +222,14 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 ### Fase 2 — Node-RED e notificação, sem hardware (qua 25/11 → seg 30/11)
 
 - [x] `sim_mpu.py`: publica `accel/xyz` a 10 Hz com ruído, injeta impactos (tecla ou intervalo aleatório), publica `alarme` e assina `threshold` (imita o ESP32) — usa a `deteccao.h` do firmware via DLL; SIM-01 a SIM-07 em `testes\simulador\REGISTRO_SIMULADOR.md` (21/11)
-- [ ] Fluxo base (manual Node-RED caps. 3–6): nó broker com TLS + `ca.crt` + "Verify server certificate" — **Evidência:** `connected` verde
-- [ ] Editor restrito a `uiHost: "127.0.0.1"` (manual VPS §10.1)
+- [x] Fluxo base (manual Node-RED caps. 3–6): nó broker com TLS + `ca.crt` + "Verify server certificate" — **Evidência:** `Connected to broker: nodered-eq01-d9c4@mqtts://127.0.0.1:8883`; no broker, `u'painel'` (21/11). Credenciais e tópicos por `${VARIÁVEL}` do perfil ativo (`nodered\iniciar_node_red.ps1`); fluxo gerado por `nodered\montar_fluxo.py`
+- [x] Editor restrito a `uiHost: "127.0.0.1"` (manual VPS §10.1) — log: `Server now running at http://127.0.0.1:1880/`
 - [ ] Dashboard:
   - [ ] gráfico de Ax, Ay e Az (janela de 30–60 s)
   - [ ] medidor (gauge) da magnitude, com faixa colorida e o limiar marcado
   - [ ] indicador de alarme verde/vermelho
   - [ ] indicador online/offline da placa (LWT)
-  - [ ] tabela de **histórico de eventos com data e hora** (guardada em contexto persistente ou arquivo)
+  - [ ] tabela de **histórico de eventos com data e hora** (guardada em contexto persistente ou arquivo) — gravação em disco conferida (`context\aba_alarme\flow.json`); falta conferir na tela
   - [ ] **slider do limiar** → `config/<eq>/threshold` retido + texto "limiar aplicado" (do `ack`)
   - [ ] *(extra)* latência fim a fim estimada (`agora − ts`)
 - [ ] Telegram: criar o bot (BotFather), guardar o token em `D:\iot\segredos`, instalar `node-red-contrib-telegrambot`
