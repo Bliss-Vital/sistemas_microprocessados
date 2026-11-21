@@ -338,4 +338,5 @@ Registrar **cada teste em tabela** (o que foi feito, o que se esperava, o que ac
 | 21/11 | Componentes comprados (entrega prevista na sex 27/11) | No lab de 25/11 usar a bancada do laboratório |
 | 21/11 | `git init` + `.gitignore`; credenciais próprias (perfil `local`, TLS 8883) criadas e validadas (T-01, T-02 com 12/12); registro de testes e roteiro do Projeto 1 em `testes\ambiente\` | Bug corrigido no script: a saída do openssl entrava no valor de retorno da função (PowerShell). A ACL descarta em silêncio: só o log do broker mostra `Denied PUBLISH`. |
 | 21/11 | Projeto 1 concluído no PC: P1-01 a P1-26, atividades A–D e as 7 questões; material de estudo `docs/estudo/conceitos_mqtt.pdf` | Rede Wi-Fi está como *Public* e não há regra de firewall: resolver na Fase 3, antes de conectar o ESP32 |
+| 21/11 | Repositório privado no GitHub: `FOGUETE-1995/sistemas_microprocessados` (push da branch `main`) | Segredos, material do professor e dados brutos ficam fora pelo `.gitignore` (conferido antes do push) |
 | | | |
