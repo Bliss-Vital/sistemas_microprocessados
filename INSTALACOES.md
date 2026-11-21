@@ -1,0 +1,99 @@
+# Inventário de instalações do projeto
+
+Objetivo: tudo o que for instalado **para este projeto** fica em `D:\iot\ferramentas\`. Cada
+item é registrado aqui, junto com os rastros fora do D: (serviço, PATH, firewall, cache), para
+ser removido no fim sem deixar o PC poluído.
+
+> **Regra:** antes de instalar, anotar aqui. Depois de instalar, conferir os rastros e completar a linha.
+
+---
+
+## A. Já existia antes do projeto (NÃO desinstalar por causa do projeto)
+
+| Programa | Local | Observação |
+|---|---|---|
+| Arduino IDE 2 | `C:\Program Files\Arduino IDE` | já instalado |
+| Core ESP32 3.3.10 (Arduino) | `C:\Users\lucas\AppData\Local\Arduino15\packages\esp32` | já instalado |
+| Node.js v24.18.0 | `C:\Program Files\nodejs` | já instalado |
+| Python 3.14.2 | `C:\Users\lucas\AppData\Local\Python` | já instalado |
+| uv (gerenciador Python) | via WinGet | já instalado |
+| TeX Live 2026 (beamer, abntex2, tikz, pgfplots, circuitikz, siunitx, minted) | `D:\texlive\2026` | já instalado; nada a acrescentar |
+| Git for Windows 2.56 (inclui o OpenSSL 3.5, usado para gerar os certificados do broker local) | `D:\Git` | já instalado; o OpenSSL usado é `D:\Git\ucrt64\bin\openssl.exe` |
+
+Situação levantada em 21/11/2026: Mosquitto, MQTT Explorer e Node-RED **não** estavam
+instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia no Python.
+
+---
+
+## B. Instalado para o projeto
+
+| # | Data | Programa / versão | Onde ficou | Rastros fora de `D:\iot` | Como remover |
+|---|---|---|---|---|---|
+| 1 | 21/11 | **Mosquitto 2.1.4** (broker + `mosquitto_pub`/`sub`/`passwd`) — instalador oficial, silencioso | `D:\iot\ferramentas\mosquitto` | • serviço Windows `mosquitto` (deixado **parado, início Manual**)<br>• variável de ambiente do sistema `MOSQUITTO_DIR = D:\iot\ferramentas\mosquitto` (o PATH **não** foi alterado)<br>• entrada em *Aplicativos instalados* | `D:\iot\ferramentas\mosquitto\Uninstall.exe` (como admin) e conferir que o serviço, o PATH e o `MOSQUITTO_DIR` sumiram |
+| 2 | 21/11 | **MQTT Explorer 0.3.5** (versão portátil, `.exe` único) | `D:\iot\ferramentas\mqtt-explorer\MQTT-Explorer-0.3.5.exe` | ao abrir pela primeira vez, cria configurações em `%APPDATA%\MQTT-Explorer` | apagar o `.exe` e `%APPDATA%\MQTT-Explorer` |
+| 3 | 21/11 | **Node-RED 5.0.10** (instalação local com npm, não global) | `D:\iot\ferramentas\node-red` (programa) e `...\node-red\dados` (userDir: fluxos, credenciais, settings) | nenhum | apagar a pasta |
+| 4 | 21/11 | **@flowfuse/node-red-dashboard 1.37.0** (Dashboard 2.0) e **node-red-contrib-telegrambot 19.0.5** | `D:\iot\ferramentas\node-red\dados\node_modules` | nenhum | junto com a pasta do item 3 |
+| 5 | 21/11 | Cache do npm usado nas instalações | `D:\iot\ferramentas\npm-cache` | nenhum | apagar a pasta |
+| 6 | 21/11 | **venv Python 3.14** + **paho-mqtt 2.2.0** (criado com uv) | `D:\iot\ferramentas\venv` (cache do uv em `D:\iot\ferramentas\uv-cache`) | nenhum | apagar as duas pastas |
+| 7 | 21/11 | Bibliotecas Arduino **PubSubClient 2.8** e **ArduinoJson 7.4.3** | `D:\iot\ferramentas\arduino-sketchbook\libraries` | nenhum (ver item 1 da seção C) | apagar a pasta |
+| 8 | 21/11 | Pasta de compilação (`--build-path`) dos testes com arduino-cli | `D:\iot\ferramentas\arduino-build` | nenhum | apagar a pasta |
+| 9 | 21/11 | Instaladores baixados e logs de teste | `D:\iot\downloads` | nenhum | apagar a pasta |
+| 10 | 21/11 | *(não é programa)* Credenciais próprias: CA, certificados, `passwd`, `aclfile`, `mosquitto.conf` e `perfil.json` do perfil `local` | `D:\iot\segredos\perfis\local\` + `D:\iot\segredos\perfil-ativo.txt` | nenhum: os temporários vão para `%TEMP%` e são apagados pelo próprio script | apagar a pasta (ver item 6 da seção E) |
+
+**Como usar no dia a dia**
+- **Mosquitto:** onde os manuais dizem `cd "C:\Program Files\mosquitto"`, use `cd D:\iot\ferramentas\mosquitto` e siga com `.\mosquitto_sub.exe ...` igual aos manuais. Para uma sessão sem `cd` (como no manual da VPS §2.2): `$env:Path += ";D:\iot\ferramentas\mosquitto"`.
+  O serviço fica parado; para usá-lo: `Start-Service mosquitto` (admin). Para o broker manual dos manuais: `mosquitto -c "$HOME\mosquitto_lab.conf" -v`.
+- **Node-RED:** dar dois cliques em `D:\iot\ferramentas\node-red\iniciar-node-red.cmd` (ou executar no PowerShell). Editor em http://127.0.0.1:1880 e Dashboard 2.0 em http://127.0.0.1:1880/dashboard (a página só aparece depois do primeiro Deploy com nós de painel). O editor só aceita conexões do próprio PC (`uiHost: "127.0.0.1"` em `dados\settings.js`).
+- **MQTT Explorer:** executar `D:\iot\ferramentas\mqtt-explorer\MQTT-Explorer-0.3.5.exe`.
+- **Python do projeto:** `D:\iot\ferramentas\venv\Scripts\python.exe script.py` (ou ativar com `D:\iot\ferramentas\venv\Scripts\Activate.ps1`).
+- **Arduino IDE:** já enxerga as bibliotecas novas (o sketchbook foi movido para o D:, ver seção C).
+
+**Verificações feitas em 21/11**
+- Mosquitto: broker temporário na porta 18830 → `mosquitto_sub` recebeu `teste Ola, MQTT!`; `teste_sem_instalar.py localhost --sem-tls --anonimo` → **[SUCESSO]** (etapa E0 do manual da VPS).
+- Node-RED: iniciou sem erros, escutando só em `127.0.0.1:1880`, com o módulo do Telegram carregado.
+- Arduino: `MqttEsp32Mosquitto.ino` compilado para ESP32-S3 (core 3.3.10, CDC On Boot) → 68% da flash, 14% da RAM. Nenhum arquivo novo foi criado no cache do C: (`%LOCALAPPDATA%\arduino`).
+- Os dois executáveis baixados (Mosquitto e MQTT Explorer) **não têm assinatura digital** (normal nesses projetos); foram baixados por HTTPS dos sites oficiais (mosquitto.org e GitHub do autor).
+
+---
+
+## C. Alterações de sistema feitas para o projeto (desfazer no fim)
+
+| # | Data | Alteração | Comando para desfazer |
+|---|---|---|---|
+| 1 | 21/11 | **Sketchbook do Arduino IDE** mudou de `c:\Users\lucas\OneDrive\Documentos\Arduino` para `D:\iot\ferramentas\arduino-sketchbook` (linha `directories.user` de `%USERPROFILE%\.arduinoIDE\arduino-cli.yaml`). **Efeito colateral:** enquanto valer, a IDE **não enxerga** suas bibliotecas antigas do OneDrive (MPU6050, MT6701-arduino, Simple FOC) nem os sketches de lá no menu Sketchbook; os arquivos continuam intactos. | Copiar de volta o original: `Copy-Item D:\iot\ferramentas\backup-config\arduino-cli.yaml.original "$HOME\.arduinoIDE\arduino-cli.yaml"` (com a IDE fechada), ou IDE → Preferences → Sketchbook location |
+| 2 | 21/11 | Serviço `mosquitto` com tipo de início alterado de Automático para **Manual** | removido junto com a desinstalação (item B1) |
+
+<!-- Exemplos esperados nas próximas fases:
+| 1 | | Regra de firewall "Mosquitto 1883 (aula)" | Remove-NetFirewallRule -DisplayName "Mosquitto 1883 (aula)"  (admin) |
+| 2 | | Perfil da rede "<SSID>" mudado para Private | Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public  (admin) |
+| 3 | | Exclusão no antivírus para o IP do broker / porta 8883 | remover nas configurações do antivírus |
+| 4 | | Pasta de sketchbook do Arduino IDE apontada para D: | Arduino IDE → Preferências → Sketchbook location → voltar ao original |
+-->
+
+---
+
+## D. Como cada ferramenta será instalada no D: (plano)
+
+| Ferramenta | Método para ficar no D: | Rastro inevitável no C: |
+|---|---|---|
+| **Mosquitto 2.x** | Instalador oficial com pasta de destino `D:\iot\ferramentas\mosquitto` (`/S /D=...`). Os comandos dos manuais usam `C:\Program Files\mosquitto` → trocar por esse caminho. | Registro do desinstalador; serviço `mosquitto`, se escolhido no instalador |
+| **MQTT Explorer** | Versão **portátil** (`.exe` único) em `D:\iot\ferramentas\mqtt-explorer\` | Configurações em `%APPDATA%\MQTT-Explorer` (pequeno) |
+| **Node-RED** | `npm install node-red` **local** em `D:\iot\ferramentas\node-red\`, com `--cache D:\iot\ferramentas\npm-cache`; executar com `--userDir D:\iot\ferramentas\node-red\dados` | nenhum (não usar `npm -g`, que vai para `%APPDATA%\npm`) |
+| Nós extras do Node-RED (`@flowfuse/node-red-dashboard`, `node-red-contrib-telegrambot`) | Instalados dentro do `userDir` acima, pela paleta | nenhum |
+| **Python: paho-mqtt** | venv em `D:\iot\ferramentas\venv` (com `UV_CACHE_DIR=D:\iot\ferramentas\uv-cache`) | nenhum |
+| **Bibliotecas Arduino** (PubSubClient, ArduinoJson) | Mudar o *Sketchbook location* da IDE para `D:\iot\ferramentas\arduino-sketchbook` antes de instalar | Preferência da IDE (desfazer no item C) |
+| Core ESP32 3.3.12 *(opcional)* | **Não atualizar** — a 3.3.10 atende; a atualização iria para o `Arduino15` no C: | — |
+| Wokwi | Usar no navegador (wokwi.com): nada a instalar | — |
+| LaTeX | Já completo no D: | — |
+
+---
+
+## E. Roteiro de limpeza final (após 11/12/2026)
+
+1. Parar o Node-RED, o broker manual e o MQTT Explorer.
+2. Mosquitto: executar `D:\iot\ferramentas\mosquitto\Uninstall.exe` (como admin); conferir `Get-Service mosquitto` (não deve existir) e a variável `MOSQUITTO_DIR`; se sobrar: `[Environment]::SetEnvironmentVariable('MOSQUITTO_DIR',$null,'Machine')` (admin).
+3. Desfazer todas as linhas da seção C (firewall, perfil de rede, antivírus, sketchbook).
+4. Apagar `D:\iot\ferramentas\` inteira.
+5. Apagar `%APPDATA%\MQTT-Explorer` (se existir).
+6. `D:\iot\segredos\`: guardar o que for preciso em local seguro e apagar o resto.
+7. Conferir em *Configurações → Aplicativos instalados* que não restou nada do projeto.

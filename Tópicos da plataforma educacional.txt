@@ -1,0 +1,100 @@
+Projeto 1 — MQTT com o Mosquitto no PC e o ESP32-S3 via Wi-Fi
+Quarta 11/11/2026 · Lab 410-1 · 19h–21h · presencial
+
+-Verificação do Mosquitto no Windows pelo PowerShell: instalação, serviço e porta 1883
+-Publicação e assinatura entre janelas: mosquitto_pub, mosquitto_sub, tópicos, curingas e retenção
+-Abertura do broker para a rede local: arquivo de configuração, firewall e endereço do PC
+-ESP32-S3 como cliente MQTT por Wi-Fi, com o Monitor Serial nos papéis de publicador e assinante
+-Troca de mensagens entre a placa e o PowerShell, nos dois sentidos
+-Exercício: atividades e questões do capítulo 14 do manual
+
+Materiais da bancada:
+
+-ESP32-S3 DevKitC-1 e cabo USB
+-PC com Windows, Mosquitto 2.x e IDE Arduino com a biblioteca PubSubClient
+-Rede Wi-Fi de 2,4 GHz
+-Manual e sketch (arquivo zip abaixo)
+
+----// ----
+
+Projeto 2 — Publicação dos dados do MPU6050 via MQTT (broker Mosquitto na OCI)
+Quarta 18/11/2026 · Lab 410-1 · 19h–21h · presencial
+
+-Conexão ao broker Mosquitto da disciplina (OCI) com credenciais por equipe
+-PubSubClient: connect, publish, subscribe e callback
+-Tópicos: sensor/<equipe>/accel/xyz em JSON {ax, ay, az, mag, ts}, sensor/<equipe>/alarme e config/<equipe>/threshold
+-Serialização com ArduinoJson
+-Tarefa FreeRTOS dedicada à publicação MQTT (núcleo 0)
+-Exercício: ESP32-S3 publicando dados do MPU6050 em tempo real, com verificação no MQTT Explorer
+
+Materiais da bancada:
+
+-ESP32-S3 e GY-521
+-Mosquitto (OCI)
+-MQTT Explorer
+-Node-RED
+
+----// ----
+
+Projeto 3 — Lógica de alarme IoT, histerese e notificações remotas (Node-RED / Telegram)
+Quarta 25/11/2026 · Lab 410-1 · 19h–21h · presencial
+
+-Detecção de impacto: magnitude acima do limiar por N amostras consecutivas
+-Publicação do alarme em sensor/<equipe>/alarme
+-Alarme local: LED vermelho e buzzer
+-Limiar remoto por subscribe em config/<equipe>/threshold
+-Histerese e tempo de espera para evitar alarmes repetidos
+-Node-RED: fluxo de notificação do alarme por e-mail ou por Telegram
+-Exercício: sistema completo de alarme IoT com notificação remota
+
+Materiais da bancada:
+
+-ESP32-S3 e GY-521
+-LED vermelho e buzzer
+-Node-RED e bot do Telegram
+-Mosquitto (OCI)
+
+----// ----
+
+Projeto 4 — Dashboard Node-RED, integração final e testes de robustez
+Quarta 02/12/2026 · Lab 410-1 · 19h–21h · presencial
+
+-Dashboard Node-RED: gráficos de Ax, Ay e Az; gauge de magnitude
+-Indicador de alarme (verde e vermelho) e histórico de eventos com marca de tempo
+-Slider para ajuste remoto do limiar
+-Testes de robustez: reconexão de Wi-Fi e de MQTT, latência e persistência
+-Integração final: MPU6050 → ESP32-S3 → MQTT → Node-RED → alarme
+-Gravação de vídeo do funcionamento; preparação dos slides Beamer e do relatório final
+
+Materiais da bancada:
+
+-ESP32-S3, GY-521 e demais componentes
+-Node-RED Dashboard
+-Mosquitto (OCI)
+-Câmera ou celular
+
+Checkpoint de Projeto
+Sexta 04/12/2026 · Sala S-309-2 · 21h–23h · presencial
+
+Seminário de andamento das equipes e orientação técnica. Cada equipe apresenta o estado do firmware, da publicação MQTT e do dashboard, e recebe os ajustes necessários antes da demonstração.
+
+----// ----
+
+Demonstração na Bancada — sistema IoT de alarme funcionando ao vivo
+Quarta 09/12/2026 · Lab 410-1 · 19h–21h · presencial
+
+Cada equipe demonstra o sistema ao vivo: impacto no MPU6050 → alarme local → publicação MQTT → dashboard e notificação
+Checklist de avaliação: leitura do sensor, filtragem, detecção com histerese, MQTT, dashboard, notificação e robustez à queda de rede
+Sessão de perguntas do professor sobre firmware e arquitetura
+Peso na nota final
+
+15% — a maior componente isolada depois da presença. A equipe leva a bancada montada e testada.
+
+Apresentação dos Projetos
+Sexta 11/12/2026 · Sala S-309-2 · 21h–23h · presencial
+
+Apresentação dos Projetos (slides Beamer/LaTeX) e encerramento.
+
+Peso na nota final
+
+10% — slides em Beamer/LaTeX.

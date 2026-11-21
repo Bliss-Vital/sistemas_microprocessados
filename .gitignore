@@ -1,0 +1,66 @@
+# ===== Segredos: NUNCA no repositório =====
+# (os verdadeiros ficam em D:\iot\segredos; isto é só uma rede de proteção)
+config.h
+!config.example.h
+*.key
+*.pem
+*.p12
+*.pfx
+*.csr
+*.srl
+passwd
+aclfile
+perfil.json
+credenciais*.csv
+.env
+flows_cred.json
+*_cred.json
+
+# ===== Dados brutos de medição (os CSVs finais vão para docs/dados) =====
+*.csv
+!docs/dados/*.csv
+
+# ===== Python =====
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ===== Arduino / compilação =====
+build/
+*.bin
+*.elf
+*.map
+
+# ===== Node-RED (o userDir fica fora do projeto, por garantia) =====
+node_modules/
+.config.*.json
+.flows*.json.backup
+
+# ===== LaTeX: arquivos auxiliares (o PDF final é versionado) =====
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.vrb
+*.xdv
+_minted*/
+
+# ===== Material do professor (referência, não é nosso; não versionar) =====
+Manual_Minha_VPS_MQTT/
+Manual_NodeRED_Teste/
+MosquittoWindowsDiagnósticoESP32/
+
+# ===== Sistema =====
+Thumbs.db
+desktop.ini
+.vscode/
