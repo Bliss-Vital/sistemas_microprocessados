@@ -1,7 +1,7 @@
 # Planejamento — Sistema IoT de Alarme de Impacto
 
 **Disciplina:** Sistemas Microprocessados (UFABC) · Prof. Luiz Almeida
-**Cadeia do sistema:** MPU6050 (GY-521) → ESP32-S3 → MQTT (Mosquitto na OCI, TLS 8883) → Node-RED → dashboard + Telegram/e-mail, com LED e buzzer locais
+**Cadeia do sistema:** MPU6050 (GY-521) → ESP32 DevKit V1 (WROOM-32) → MQTT (Mosquitto na OCI, TLS 8883) → Node-RED → dashboard + Telegram/e-mail, com LED e buzzer locais
 
 > **Como usar este arquivo:** marque `[x]` ao concluir cada item. Ao lado do que exige evidência
 > está escrito **Evidência:**. Esse é o método dos manuais: nenhuma camada está pronta sem
@@ -53,6 +53,7 @@ sobre o firmware e a arquitetura.
 | Broker plano B | Mosquitto no PC com **credenciais próprias no padrão da turma** (perfil `local`: TLS 8883, CA própria, usuários por papel, ACL) | A demonstração não pode cair por falta de internet ou de broker. Desenvolvimento sem depender do professor. |
 | Credenciais trocáveis | **Perfis** em `D:\iot\segredos\perfis\<nome>\` (`perfil.json` + `ca.crt`); o ativo fica em `perfil-ativo.txt` (`broker_local\usar_perfil.ps1`) | Trocar `local` ↔ `turma` sem mexer no código. Os tópicos também ficam no perfil, caso a ACL da turma use outro ramo. |
 | VPS própria | **Opcional** (exige cartão de crédito na Oracle) | Só se o broker da turma falhar ou como estudo extra |
+| Placa | **ESP32 DevKit V1** (ESP32-WROOM-32, dois núcleos Xtensa LX6, 240 MHz, 520 KB de SRAM) | Escolha da equipe em 21/11, no lugar do ESP32-S3 previsto antes. Mesmo core Arduino; muda o mapa de pinos (seção 4.2). |
 | Firmware | Arduino IDE (core esp32 3.3.x), PubSubClient 2.8, ArduinoJson 7, Wire puro para o MPU6050 | É o que o professor usa; ler os registradores diretamente rende boas perguntas na banca |
 | Arquitetura | FreeRTOS: sensor e alarme no núcleo 1, MQTT no núcleo 0 | Pedido no Projeto 2. O handshake TLS bloqueia ~1–2 s e não pode atrasar a detecção. |
 | Dashboard | **Node-RED Dashboard 2.0** (`@flowfuse/node-red-dashboard`) | O pacote antigo `node-red-dashboard` está descontinuado; o manual da VPS (§10.4) usa o 2.0. *Confirmar com o professor.* |
@@ -88,7 +89,7 @@ O alarme é publicado só na mudança de estado.
 ## 4. Hardware
 
 ### 4.1 Lista de compras
-- [ ] ESP32-S3 DevKitC-1 (N8R2 ou N16R8) + **cabo USB de dados**
+- [x] **ESP32 DevKit V1** (módulo ESP32-WROOM-32, 30 pinos) + **cabo USB de dados** *(trocado em 21/11: antes o plano previa o ESP32-S3)*
 - [ ] GY-521 (MPU6050) — de preferência 2 unidades (reserva)
 - [ ] Buzzer **ativo** 3,3–5 V (se vier passivo, usar `tone()`/LEDC)
 - [ ] LED vermelho 5 mm + resistor 220–330 Ω
@@ -99,18 +100,25 @@ O alarme é publicado só na mudança de estado.
 - [ ] *(opcional)* caixinha ou base para fixar o sensor na demonstração
 
 ### 4.2 Mapa de pinos (proposta)
-| Sinal | GPIO ESP32-S3 | Observação |
+| Sinal | GPIO ESP32 DevKit V1 | Observação |
 |---|---|---|
-| I2C SDA (GY-521) | 8 | padrão do core para o S3 |
-| I2C SCL (GY-521) | 9 | idem |
-| MPU INT *(opcional)* | 7 | interrupção de movimento, extensão |
-| LED vermelho | 4 | via 220 Ω |
-| LED verde *(opc.)* | 5 | via 220 Ω |
-| Buzzer | 6 | via transistor NPN (base com 1 kΩ) |
-| Botão *(opc.)* | 0 (BOOT) ou 15 | `INPUT_PULLUP` |
+| I2C SDA (GY-521) | 21 | padrão do `Wire` no ESP32 clássico |
+| I2C SCL (GY-521) | 22 | idem |
+| MPU INT *(opcional)* | 19 | interrupção de movimento, extensão |
+| LED vermelho | 26 | via 220 Ω |
+| LED verde *(opc.)* | 27 | via 220 Ω |
+| Buzzer | 25 | via transistor NPN (base com 1 kΩ) |
+| Botão *(opc.)* | 33 | `INPUT_PULLUP` (tem pull-up interno) |
+| LED azul da placa | 2 | já vem soldado; usar como "Wi-Fi/MQTT conectado" |
 | GY-521 VCC / GND | 3V3 / GND | o GY-521 tem regulador, aceita 3,3 V |
 
-> Evitar os GPIOs 19/20 (USB), 26–32 (flash/PSRAM) e 48/38 (LED RGB da placa, conforme a versão).
+> Evitar:
+> - **GPIO 6–11:** ligados à memória flash; usar trava a placa.
+> - **GPIO 34–39:** só entrada, sem pull-up.
+> - **Pinos de *strapping* 0, 2, 5, 12 e 15** como entrada: o nível deles na partida muda o modo de boot. O **12** em nível alto pode até impedir a gravação.
+> - **GPIO 1/3:** TX/RX do Monitor Serial.
+>
+> A placa usa um conversor USB-serial (CP2102 ou CH340, veja o chip perto do conector USB). Se o Windows não criar a porta COM, é preciso instalar o driver desse chip. Para gravar, algumas placas exigem segurar o botão **BOOT** quando aparece `Connecting...`.
 
 ---
 
@@ -159,7 +167,7 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [x] Node-RED 5.0.10 (local, `--userDir` no D:) + Dashboard 2.0 + nó do Telegram — iniciar com `D:\iot\ferramentas\node-red\iniciar-node-red.cmd`
 - [x] Ambiente Python (venv no D:) + `paho-mqtt` 2.2.0
 - [x] Bibliotecas Arduino: PubSubClient 2.8, ArduinoJson 7.4.3 (sketchbook movido para o D:)
-- [x] Toolchain conferida: sketch do professor compila para ESP32-S3 (68% flash, 14% RAM)
+- [x] Toolchain conferida: sketch do professor compila (em 21/11 testado para ESP32-S3: 68% flash, 14% RAM; refeito para o DevKit V1 em 21/11, ver Fase 1)
 - [ ] *(opcional)* Atualizar o core esp32 de 3.3.10 para 3.3.12 (versão conferida nos manuais)
 - [x] `git init` no projeto + `.gitignore` *(antes do primeiro `config.h`)* — branch `main`; o material do professor não é versionado
 
@@ -181,12 +189,12 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 ### Fase 1 — Firmware v1, sem hardware (dom 22/11 → qui 26/11)
 
 **Lógica testável no PC**
-- [ ] `deteccao.h` em C++ puro (sem Arduino): máquina de estados `NORMAL → SUSPEITA → ALARME → ESPERA → NORMAL`
+- [x] `deteccao.h` em C++ puro (sem Arduino): máquina de estados `NORMAL → SUSPEITA → ALARME → ESPERA → NORMAL` *(21/11; + duração mínima do alarme 3 s e histerese limitada para limiares baixos)*
   - dispara: `mag > limiar` por **N** amostras consecutivas (ex.: N = 3 a 100 Hz = 30 ms)
   - desarma: `mag < limiar − H` por **M** amostras (histerese H ≈ 0,3 g)
   - tempo de espera ≈ 5 s, sem novo alarme
-- [ ] Teste no PC com sinais sintéticos: repouso, ruído, pico curto (não dispara), impacto real (dispara), vibração perto do limiar (não oscila) — **Evidência:** todos os casos passam; gráfico para o relatório
-- [ ] Filtro: média móvel exponencial (EMA) nos eixos, com `α` configurável; justificar a escolha da frequência de corte no relatório
+- [x] Teste no PC com sinais sintéticos: repouso, ruído, pico curto (não dispara), impacto real (dispara), vibração perto do limiar (não oscila) — **Evidência:** 22/22 em `testes\deteccao\RESULTADOS.md`; CSVs para os gráficos em `docs\dados\`
+- [x] Filtro: média móvel exponencial (EMA) nos eixos, com `α` configurável; justificar a escolha da frequência de corte no relatório (α = 0,5 → f<sub>c</sub> ≈ 11,5 Hz a 100 Hz; teste D12)
 
 **Firmware**
 - [ ] `config.example.h` (padrão do professor): Wi-Fi, broker, porta, usuário, senha, `CA_CERT`, prefixo `<eq>`; perfis **TURMA (TLS 8883)** e **LOCAL (1883)** escolhidos por `#define`
@@ -203,10 +211,10 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [ ] Horário NTP (`configTime`) para `ts`; usa `millis()` se ainda não sincronizou
 - [ ] Fila de alarmes pendentes: um alarme ocorrido **sem rede** é publicado quando a rede volta
 - [ ] Comandos pelo Monitor Serial para depurar (`estado`, `limiar X`, `teste`), no estilo do sketch do professor
-- [ ] **Evidência:** compila sem avisos para "ESP32S3 Dev Module"; anotar o uso de flash e RAM
+- [ ] **Evidência:** compila sem avisos para "DOIT ESP32 DEVKIT V1" (`esp32:esp32:esp32doit-devkit-v1`); anotar o uso de flash e RAM
 
 **Simulação**
-- [ ] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32-S3 + MPU6050 + LED + buzzer
+- [ ] Projeto Wokwi (`wokwi.com`, no navegador, sem instalar): ESP32 DevKit V1 (a placa padrão do Wokwi) + MPU6050 + LED + buzzer
 - [ ] No Wokwi, usar o perfil **público** (`test.mosquitto.org` ou `broker.hivemq.com`, tópicos únicos) — **não colocar as senhas da turma no Wokwi**
 - [ ] **Evidência:** ao mover o slider do MPU no Wokwi, o alarme dispara, o LED acende e a mensagem aparece no MQTT Explorer
 
@@ -232,7 +240,7 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 
 ### Lab 25/11 (Projeto 3) — usar a bancada do laboratório
 - [ ] Levar o firmware compilado, `config.h` pronto (perfil TURMA e perfil LOCAL), fluxo e simulador
-- [ ] Gravar na ESP32-S3 + GY-521 da bancada; testar sensor → alarme local → MQTT
+- [ ] Gravar na ESP32 + GY-521 da bancada; testar sensor → alarme local → MQTT
 - [ ] Coletar dados reais: repouso (5 min), batidas leves, médias e fortes (CSV pelo Serial) — servem para calibrar
 - [ ] Anotar no diário o que funcionou e o que não funcionou
 

@@ -38,6 +38,7 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 | 7 | 21/11 | Bibliotecas Arduino **PubSubClient 2.8** e **ArduinoJson 7.4.3** | `D:\iot\ferramentas\arduino-sketchbook\libraries` | nenhum (ver item 1 da seção C) | apagar a pasta |
 | 8 | 21/11 | Pasta de compilação (`--build-path`) dos testes com arduino-cli | `D:\iot\ferramentas\arduino-build` | nenhum | apagar a pasta |
 | 9 | 21/11 | Instaladores baixados e logs de teste | `D:\iot\downloads` | nenhum | apagar a pasta |
+| 11 | 21/11 | **ziglang 0.17.1** (pacote Python com o compilador zig/clang, usado como compilador C++ do PC para os testes da lógica de detecção). Cerca de 360 MB. | dentro do venv: `D:\iot\ferramentas\venv\Lib\site-packages\ziglang`; cache de compilação em `D:\iot\ferramentas\zig-cache` | nenhum: o cache do zig, que iria para `%LOCALAPPDATA%\zig`, é redirecionado pelo `testes\deteccao\rodar_testes.ps1` (variáveis `ZIG_GLOBAL_CACHE_DIR`/`ZIG_LOCAL_CACHE_DIR`) | `uv pip uninstall ziglang` ou junto com o venv (item 6); apagar `zig-cache`; conferir que `%LOCALAPPDATA%\zig` não existe |
 | 10 | 21/11 | *(não é programa)* Credenciais próprias: CA, certificados, `passwd`, `aclfile`, `mosquitto.conf` e `perfil.json` do perfil `local` | `D:\iot\segredos\perfis\local\` + `D:\iot\segredos\perfil-ativo.txt` | nenhum: os temporários vão para `%TEMP%` e são apagados pelo próprio script | apagar a pasta (ver item 6 da seção E) |
 
 **Como usar no dia a dia**
@@ -51,7 +52,7 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 **Verificações feitas em 21/11**
 - Mosquitto: broker temporário na porta 18830 → `mosquitto_sub` recebeu `teste Ola, MQTT!`; `teste_sem_instalar.py localhost --sem-tls --anonimo` → **[SUCESSO]** (etapa E0 do manual da VPS).
 - Node-RED: iniciou sem erros, escutando só em `127.0.0.1:1880`, com o módulo do Telegram carregado.
-- Arduino: `MqttEsp32Mosquitto.ino` compilado para ESP32-S3 (core 3.3.10, CDC On Boot) → 68% da flash, 14% da RAM. Nenhum arquivo novo foi criado no cache do C: (`%LOCALAPPDATA%\arduino`).
+- Arduino: `MqttEsp32Mosquitto.ino` compilado para ESP32-S3 (core 3.3.10, CDC On Boot) → 68% da flash, 14% da RAM; depois da troca de placa, para o **DOIT ESP32 DEVKIT V1** (`esp32:esp32:esp32doit-devkit-v1`) → 69% da flash, 14% da RAM. Pela linha de comando, usar `--config-file "$HOME\.arduinoIDE\arduino-cli.yaml"`, senão o arduino-cli não acha as bibliotecas do D:. Nenhum arquivo novo foi criado no cache do C: (`%LOCALAPPDATA%\arduino`).
 - Os dois executáveis baixados (Mosquitto e MQTT Explorer) **não têm assinatura digital** (normal nesses projetos); foram baixados por HTTPS dos sites oficiais (mosquitto.org e GitHub do autor).
 
 ---
