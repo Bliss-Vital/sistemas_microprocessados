@@ -136,6 +136,17 @@ Porta da placa (linha com \cmd{<- provavelmente a placa}): \textbf{COM}\underlin
 \cmd{could not open port}: feche o Monitor Serial e repita.
 \end{passo}
 
+\begin{passo}{3.2b Alternativa: gravar pela Arduino IDE}{dispensa 3.1 e 3.2}
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item O \cmd{preparar\_rede.ps1} (2.1) tem que ter rodado \textbf{antes} de abrir o sketch: ele escreve o
+        \cmd{config.h} com o IP do dia. Se o IP mudar com a IDE aberta, feche e reabra o sketch.
+  \item \emph{File $\to$ Open} $\to$ \cmd{firmware\textbackslash alarme\_iot\textbackslash alarme\_iot.ino} (confira a aba \cmd{config.h}).
+  \item \emph{Tools $\to$ Board $\to$ esp32 $\to$} \textbf{DOIT ESP32 DEVKIT V1}; o resto no padrão.
+  \item \emph{Tools $\to$ Port} $\to$ a COM da placa $\to$ \textbf{Upload} ($\to$). Travou em \cmd{Connecting...}: segure \textbf{BOOT}.
+  \item O Monitor Serial da IDE não precisa ser fechado para gravar; \textbf{só} para a coleta de dados (seção 5).
+\end{enumerate}
+\end{passo}
+
 \begin{passo}{3.3 Monitor Serial}{115200 baud}
 Arduino IDE $\to$ \emph{Tools $\to$ Port} = COMx $\to$ \emph{Serial Monitor} (lupa) a \textbf{115200} e
 fim de linha \textbf{``New Line''} (com ``No Line Ending'' os comandos \cmd{estado}/\cmd{limiar} são ignorados).

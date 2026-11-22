@@ -117,6 +117,13 @@
     - **Travou em `Connecting.....`:** segure o botão **BOOT** da placa até aparecer `Writing at ...`, depois solte.
     - **`could not open port` / `Access denied`:** outro programa está com a porta (Monitor Serial aberto?). Feche e grave de novo.
 
+    **Alternativa: gravar pela Arduino IDE** (mesmo resultado; dispensa os passos 10 e 11 no terminal):
+    1. O `preparar_rede.ps1` (passo 4) já tem que ter rodado **antes** de abrir o sketch: é ele que escreve o `config.h` com o IP do dia. Se o IP mudar com a IDE aberta, feche e reabra o sketch.
+    2. *File → Open* → `D:\Projeto sistemas microprocessados\firmware\alarme_iot\alarme_iot.ino` (confira a aba `config.h` no topo).
+    3. *Tools → Board → esp32 →* **DOIT ESP32 DEVKIT V1**; o resto do menu *Tools* no padrão.
+    4. *Tools → Port →* a COM da placa (CP210x/CH340) → botão **Upload** (→). Travou em `Connecting...`: segure **BOOT**.
+    5. O Monitor Serial da própria IDE não precisa ser fechado para gravar (ela solta a porta sozinha). **Só** precisa fechar para a coleta de CSV (seção E).
+
 ### C5. Monitor Serial (~2 min)
 
 12. [ ] Abra a **Arduino IDE** → *Tools* → *Port* → a sua COM → ícone da lupa (**Serial Monitor**), no canto superior direito.
