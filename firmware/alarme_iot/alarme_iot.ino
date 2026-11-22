@@ -31,6 +31,9 @@
 #include <math.h>
 
 #include "config.h"
+#ifndef WIFI_CANAL
+#define WIFI_CANAL 0      // config.h antigo: qualquer canal
+#endif
 #include "mpu6050.h"
 #include "deteccao.h"
 
@@ -90,6 +93,9 @@ static volatile float magAtual = 0.0f;
 static volatile uint32_t totalAlarmes = 0;
 static volatile uint32_t amostrasPerdidas = 0;
 static volatile bool mqttConectado = false;   // so a tarefaMqtt escreve
+// Comando "csv N": a tarefaAlarme imprime as proximas N*100 amostras em CSV
+// (dados reais para calibrar a deteccao; ver testes/lab/capturar_csv.py)
+static volatile uint32_t csvRestantes = 0;
 
 // ---------------------------------------------------------------------
 // Horario: ms desde 1970 se o NTP ja sincronizou; senao, millis()
@@ -231,6 +237,14 @@ static void tarefaAlarme(void*) {
     magAtual = det.magnitude();
     totalAlarmes = det.totalAlarmes();
 
+    // ---- comando "csv": uma linha por amostra (100 Hz, ~45 bytes/linha) ----
+    if (csvRestantes > 0) {
+      Serial.printf("%lu,%.4f,%.4f,%.4f,%.4f,%.4f,%d\n", (unsigned long)a.tMs, a.ax, a.ay, a.az,
+                    sqrtf(a.ax * a.ax + a.ay * a.ay + a.az * a.az), det.magnitude(), (int)det.estado());
+      csvRestantes = csvRestantes - 1;
+      if (csvRestantes == 0) Serial.println("# csv fim");
+    }
+
     // ---- 1 de cada 10 amostras vai para o painel (10 Hz) ----
     if (++contador % DIVISOR_PUBLICACAO == 0) xQueueOverwrite(filaDados, &a);
   }
@@ -328,10 +342,9 @@ static void tarefaMqtt(void*) {
 #else
   snprintf(clientId, sizeof(clientId), "esp32-%02X%02X%02X", mac[3], mac[4], mac[5]);
 #endif
-#if MODO_WOKWI
-  WiFi.begin(WIFI_SSID, WIFI_SENHA, 6);     // canal 6 acelera a conexao no Wokwi
-#else
-  WiFi.begin(WIFI_SSID, WIFI_SENHA);
+  // WIFI_CANAL: 6 no Wokwi (acelera a conexao); 0 = qualquer canal (rede real)
+  WiFi.begin(WIFI_SSID, WIFI_SENHA, WIFI_CANAL);
+#if !MODO_WOKWI
   rede.setCACert(CA_CERT);
   rede.setHandshakeTimeout(10);
 #endif
@@ -462,6 +475,18 @@ void loop() {
     n = 0;
     if (strcmp(linha, "ajuda") == 0) {
       Serial.println("ajuda | estado | limiar X (ex.: limiar 3.0) | teste (simula um impacto)");
+      Serial.println("csv N (imprime N segundos de amostras em CSV; csv 0 interrompe)");
+    } else if (strncmp(linha, "csv", 3) == 0) {
+      long s = atol(linha + 3);
+      if (s < 0) s = 0;
+      if (s > 600) s = 600;                 // no maximo 10 min por captura
+      if (s == 0) {
+        if (csvRestantes > 0) { csvRestantes = 0; Serial.println("# csv fim (interrompido)"); }
+      } else {
+        Serial.printf("# csv inicio %ld s, 100 Hz, limiar %.2f g\n", s, limiarAtual);
+        Serial.println("t_ms,ax,ay,az,mag_bruta,mag_filtrada,estado");
+        csvRestantes = (uint32_t)s * (1000 / PERIODO_AMOSTRA_MS);
+      }
     } else if (strcmp(linha, "estado") == 0) {
       Serial.printf("estado=%s |a|=%.2f g limiar=%.2f g alarmes=%u perdidas=%u erros_i2c=%u\n",
                     deteccao::nomeEstado(estadoAtual), magAtual, limiarAtual,

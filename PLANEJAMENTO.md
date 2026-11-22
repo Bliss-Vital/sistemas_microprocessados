@@ -240,7 +240,7 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
 - [x] **Evidência:** com o `sim_mpu.py`, o impacto aparece no gráfico, o indicador fica vermelho, a linha entra no histórico e o Telegram chega (P-04 + TG-02, 21/11)
 
 ### Lab 25/11 (Projeto 3) — usar a bancada do laboratório
-- [ ] Levar o firmware compilado, `config.h` pronto (perfil TURMA e perfil LOCAL), fluxo e simulador
+- [x] Preparação (21/11): roteiro `testes\lab\ROTEIRO_LAB_25-11.md`; comando `csv` no firmware + `testes\lab\capturar_csv.py` (testado com placa falsa); `broker_local\preparar_rede.ps1` (certificado com o IP do hotspot, broker em 0.0.0.0, `config.h`); plano B `gerar_config.ps1 -Publico`. **Achado:** o firewall do notebook é o do **Kaspersky** (regras do Windows inativas): liberar nele no ensaio de terça
 - [ ] Gravar na ESP32 + GY-521 da bancada; testar sensor → alarme local → MQTT
 - [ ] Coletar dados reais: repouso (5 min), batidas leves, médias e fortes (CSV pelo Serial) — servem para calibrar
 - [ ] Anotar no diário o que funcionou e o que não funcionou

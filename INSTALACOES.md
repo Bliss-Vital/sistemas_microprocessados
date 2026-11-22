@@ -39,6 +39,7 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 | 8 | 21/11 | Pasta de compilação (`--build-path`) dos testes com arduino-cli | `D:\iot\ferramentas\arduino-build` | nenhum | apagar a pasta |
 | 9 | 21/11 | Instaladores baixados e logs de teste | `D:\iot\downloads` | nenhum | apagar a pasta |
 | 11 | 21/11 | **ziglang 0.17.1** (pacote Python com o compilador zig/clang, usado como compilador C++ do PC para os testes da lógica de detecção). Cerca de 360 MB. | dentro do venv: `D:\iot\ferramentas\venv\Lib\site-packages\ziglang`; cache de compilação em `D:\iot\ferramentas\zig-cache` | nenhum: o cache do zig, que iria para `%LOCALAPPDATA%\zig`, é redirecionado pelo `testes\deteccao\rodar_testes.ps1` (variáveis `ZIG_GLOBAL_CACHE_DIR`/`ZIG_LOCAL_CACHE_DIR`) | `uv pip uninstall ziglang` ou junto com o venv (item 6); apagar `zig-cache`; conferir que `%LOCALAPPDATA%\zig` não existe |
+| 12 | 21/11 | **pyserial 3.5** (Python), para capturar o CSV do Monitor Serial (`testes\lab\capturar_csv.py`) | dentro do venv (`D:\iot\ferramentas\venv`) | nenhum | junto com o venv (item 6) |
 | 10 | 21/11 | *(não é programa)* Credenciais próprias: CA, certificados, `passwd`, `aclfile`, `mosquitto.conf` e `perfil.json` do perfil `local` | `D:\iot\segredos\perfis\local\` + `D:\iot\segredos\perfil-ativo.txt` | nenhum: os temporários vão para `%TEMP%` e são apagados pelo próprio script | apagar a pasta (ver item 6 da seção E) |
 
 **Como usar no dia a dia**
