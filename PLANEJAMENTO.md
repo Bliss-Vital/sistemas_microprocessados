@@ -234,7 +234,7 @@ D:\iot\ferramentas\            ← programas instalados para o projeto (ver INST
   - [x] *(extra)* latência fim a fim estimada (`agora − ts`)
 - [x] Telegram: criar o bot (BotFather), guardar o token em `D:\iot\segredos`, instalar `node-red-contrib-telegrambot` — `@alarme_ufabc_bot`; `telegram.json` preenchido por `nodered\configurar_telegram.ps1`
   - [x] mensagem: "⚠️ Impacto detectado: 3,4 g às 21:07:12 (limiar 2,5 g)" — TG-02 (chegou no celular)
-  - [x] limitação de taxa (1 mensagem a cada 30 s) + aviso de placa offline/online — offline: TG-03; limite implementado (suprimidos são citados no aviso seguinte), teste TG-04 pendente
+  - [x] limitação de taxa (1 mensagem a cada 30 s) + aviso de placa offline/online — offline: TG-03; limite: TG-04 (suprimidos são citados no aviso seguinte)
 - [ ] *(opcional)* e-mail via `node-red-node-email`
 - [x] Exportar o fluxo **sem credenciais** para `nodered/fluxo_alarme.json` e revisar se há segredos em nós `function` — o próprio arquivo do fluxo é o do projeto; credenciais só como `${...}` (TG-05)
 - [x] **Evidência:** com o `sim_mpu.py`, o impacto aparece no gráfico, o indicador fica vermelho, a linha entra no histórico e o Telegram chega (P-04 + TG-02, 21/11)
@@ -349,5 +349,5 @@ Registrar **cada teste em tabela** (o que foi feito, o que se esperava, o que ac
 | 21/11 | Projeto 1 concluído no PC: P1-01 a P1-26, atividades A–D e as 7 questões; material de estudo `docs/estudo/conceitos_mqtt.pdf` | Rede Wi-Fi está como *Public* e não há regra de firewall: resolver na Fase 3, antes de conectar o ESP32 |
 | 21/11 | Repositório privado no GitHub: `FOGUETE-1995/sistemas_microprocessados` (push da branch `main`) | Segredos, material do professor e dados brutos ficam fora pelo `.gitignore` (conferido antes do push) |
 | 21/11 | Fase 1 concluída: detecção (22/22 no PC), firmware v1 (compila sem avisos, 80% flash), Wokwi W-01 a W-12, simulador SIM-01 a SIM-07 | Defeito achado no Wokwi e corrigido: estado de alarme retido ficava desatualizado após queda. Placa trocada para ESP32 DevKit V1. |
-| 21/11 | Fase 2 concluída (falta só o teste TG-04): painel Dashboard 2.0 (P-01 a P-07) e Telegram `@alarme_ufabc_bot` (TG-01 a TG-03, TG-05) | Credenciais do Node-RED (MQTT e Telegram) só por variáveis de ambiente lidas de `D:\iot\segredos`; nenhuma senha no fluxo |
+| 21/11 | Fase 2 concluída: painel Dashboard 2.0 (P-01 a P-07) e Telegram `@alarme_ufabc_bot` (TG-01 a TG-03, TG-05) | Credenciais do Node-RED (MQTT e Telegram) só por variáveis de ambiente lidas de `D:\iot\segredos`; nenhuma senha no fluxo |
 | | | |
