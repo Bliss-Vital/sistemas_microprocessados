@@ -24,6 +24,16 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
+\usepackage{pifont}
+% simbolos que aparecem no painel e no Telegram (pdflatex nao tem emoji)
+\DeclareUnicodeCharacter{2714}{\ding{51}}
+\DeclareUnicodeCharacter{2705}{\ding{51}}
+\DeclareUnicodeCharacter{2716}{\ding{55}}
+\DeclareUnicodeCharacter{26A0}{\textbf{!}}
+\DeclareUnicodeCharacter{FE0F}{}
+\DeclareUnicodeCharacter{23F3}{\ensuremath{\cdots}}
+\DeclareUnicodeCharacter{1F4F4}{[off]}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
 
 % ---------- cores ----------
 \definecolor{azul}{HTML}{1F5FA8}
@@ -86,6 +96,17 @@
 \lstdefinelanguage{JSON}{
   morestring=[b]", stringstyle=\color{laranja}, literate=*{:}{{\textcolor{azul}{:}}}1
 }
+\lstdefinelanguage{JavaScript}{
+  morekeywords={const,let,var,if,else,return,function,new,typeof,null,true,false,for,while,
+    export,default,this,undefined},
+  morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]", morestring=[b]', sensitive=true
+}
+% codigo JavaScript (funcoes do Node-RED) e Vue (templates)
+\newcommand{\codigojs}[3]{\lstinputlisting[language=JavaScript,firstline=#2,lastline=#3,firstnumber=#2]{#1}}
+\newcommand{\codigops}[3]{\lstinputlisting[language={},firstline=#2,lastline=#3,firstnumber=#2]{#1}}
+\newcommand{\COD}{../_codigo/}
+\newcommand{\NR}{../../../nodered/}
 % \codigo{arquivo}{primeira linha}{ultima linha}
 \newcommand{\codigo}[3]{\lstinputlisting[firstline=#2,lastline=#3,firstnumber=#2]{#1}}
 \newcommand{\codigopy}[3]{\lstinputlisting[language=Python,firstline=#2,lastline=#3,firstnumber=#2]{#1}}

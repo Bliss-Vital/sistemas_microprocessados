@@ -1,0 +1,206 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 2 --- O fluxo do Node-RED}
+\input{../estilo}
+\newcommand{\FLX}{\COD montar_fluxo.py}
+
+\begin{document}
+\capa{O fluxo do Node-RED}{Nó a nó, com o código de cada função}%
+{Fluxo real: \cmd{nodered/fluxo\_alarme.json}, gerado por \cmd{nodered/montar\_fluxo.py}.
+Os trechos vêm desse script (acentos e emojis aparecem simplificados no código).}
+
+\tableofcontents
+
+% =====================================================================
+\section{Node-RED em 1 minuto}
+
+O Node-RED é um ambiente de programação \textbf{visual}: o programa é um desenho de
+\textbf{nós} ligados por \textbf{fios}. Cada nó recebe uma mensagem (\cmd{msg}), faz algo e
+manda adiante. A informação principal fica em \cmd{msg.payload}.
+
+\begin{itemize}
+  \item \textbf{Nós de entrada} (\cmd{mqtt in}): criam uma mensagem quando chega algo no tópico.
+  \item \textbf{Nós \cmd{function}}: um trecho de JavaScript que transforma a mensagem.
+        Podem ter várias saídas: \cmd{return [a, b, c]} manda \cmd{a} pela saída 1, \cmd{b} pela
+        2\ldots; \cmd{null} numa posição = não manda nada por ela.
+  \item \textbf{Nós de painel} (\cmd{ui-chart}, \cmd{ui-gauge}\ldots): mostram a mensagem no
+        navegador (Dashboard 2.0, em \cmd{/dashboard}).
+  \item \textbf{Nós de configuração} (broker, TLS, bot, grupos do painel): não aparecem no
+        desenho; guardam configurações usadas por outros nós.
+  \item \textbf{Contexto}: memória do nó (\cmd{context}) ou do fluxo (\cmd{flow}). Com o store
+        \cmd{"arquivo"}, fica gravada em disco e sobrevive a reinícios.
+\end{itemize}
+
+% =====================================================================
+\section{O desenho do fluxo}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  n/.style={draw,rounded corners=2pt,font=\scriptsize,inner sep=3pt,minimum height=0.55cm,align=center},
+  ent/.style={n,fill=purple!12,draw=purple!60},
+  fn/.style={n,fill=orange!15,draw=orange!70},
+  ui/.style={n,fill=azulclaro,draw=azul},
+  sai/.style={n,fill=purple!12,draw=purple!60},
+  tg/.style={n,fill=cyan!10,draw=cyan!60!black},
+  f/.style={-{Stealth[length=1.6mm]},gray}]
+  % 1 dados
+  \node[ent] (i1) at (0,9) {mqtt in\\dados};
+  \node[fn] (f1) at (3,9) {eixos, |a|\\e latência};
+  \node[ui] (c1) at (6.4,9.7) {gráfico};
+  \node[ui] (c2) at (6.4,9.0) {medidor};
+  \node[ui] (c3) at (6.4,8.3) {latência};
+  \draw[f] (i1)--(f1); \draw[f] (f1)--(c1); \draw[f] (f1)--(c2); \draw[f] (f1)--(c3);
+  % 2 status
+  \node[ent] (i2) at (0,7) {mqtt in\\status};
+  \node[fn] (f2) at (3,7) {online/\\offline};
+  \node[ui] (s1) at (6.4,7.3) {cartão placa};
+  \draw[f] (i2)--(f2); \draw[f] (f2)--(s1);
+  % 3 alarme
+  \node[ent] (i3) at (0,5.3) {mqtt in\\alarme};
+  \node[fn] (f3) at (3,5.3) {estado e\\histórico};
+  \node[ui] (a1) at (6.4,5.9) {cartão alarme};
+  \node[ui] (a2) at (6.4,5.1) {histórico};
+  \node[n,fill=gray!10] (ih) at (0,4.1) {inject\\ao iniciar};
+  \node[fn] (fh) at (3,4.1) {carrega\\histórico};
+  \draw[f] (i3)--(f3); \draw[f] (f3)--(a1); \draw[f] (f3)--(a2); \draw[f] (ih)--(fh); \draw[f] (fh)--(a2);
+  % telegram
+  \node[fn] (ft) at (10,6.3) {Telegram\\(limite 30 s)};
+  \node[tg] (st) at (13,6.3) {telegram\\sender};
+  \draw[f] (f2.east) .. controls (8,6.8) .. (ft); \draw[f] (f3.east) .. controls (8,5.8) .. (ft); \draw[f] (ft)--(st);
+  % 4 limiar
+  \node[ent] (i4) at (0,2.5) {mqtt in\\threshold};
+  \node[fn] (f4) at (3,2.5) {texto $\to$\\número};
+  \node[ui] (sl) at (6.4,2.5) {slider};
+  \node[fn] (f5) at (9.2,2.5) {pedido de\\limiar};
+  \node[sai] (o1) at (12.4,3.1) {mqtt out\\threshold};
+  \node[ui] (ak) at (12.4,1.9) {texto do\\limiar};
+  \draw[f] (i4)--(f4); \draw[f] (f4)--(sl); \draw[f] (sl)--(f5); \draw[f] (f5)--(o1); \draw[f] (f5)--(ak);
+  \node[ent] (i5) at (0,0.8) {mqtt in\\ack};
+  \node[fn] (f6) at (3,0.8) {confirmação};
+  \draw[f] (i5)--(f6); \draw[f] (f6.east) -- (11.3,0.8) -- (ak.south west);
+  \draw[f] (f6.north east) .. controls (5,1.5) and (5.2,8.4) .. (c2.south west);
+  % legenda
+  \node[ent,anchor=west] at (9.5,9.6) {entrada MQTT};
+  \node[fn,anchor=west] at (9.5,9.0) {function};
+  \node[ui,anchor=west] at (11.6,9.6) {painel};
+  \node[tg,anchor=west] at (11.6,9.0) {Telegram};
+\end{tikzpicture}
+\end{center}
+
+São cinco blocos independentes, um por tópico MQTT. Cada um tem a mesma forma:
+\textbf{entrada $\to$ function (decide) $\to$ saídas (painel, Telegram)}.
+
+% =====================================================================
+\section{Configuração: broker com TLS (linhas 39--50)}
+
+\codigops{\FLX}{39}{50}
+
+\begin{itemize}
+  \item \cmd{tls-config}: liga o TLS conferindo o certificado do broker com a nossa CA
+        (\cmd{verifyservercert=True}). O caminho do \cmd{ca.crt} vem de \cmd{\$\{MQTT\_CA\}}.
+  \item \cmd{mqtt-broker}: endereço, porta e Client ID também por variável; usuário e senha
+        ficam no arquivo de credenciais, como \cmd{\$\{MQTT\_USUARIO\}}/\cmd{\$\{MQTT\_SENHA\}}.
+  \item \cmd{protocolVersion="4"} = MQTT 3.1.1, o mesmo da placa.
+\end{itemize}
+
+% =====================================================================
+\section{Configuração: o painel (linhas 52--80)}
+
+\codigops{\FLX}{52}{80}
+
+A hierarquia do Dashboard 2.0: \textbf{base} (o site, em \cmd{/dashboard}) $\to$ \textbf{página}
+(``Alarme de impacto'') $\to$ \textbf{grupos} (os cartões) $\to$ \textbf{widgets}. A página usa
+uma grade de 12 colunas no computador: três grupos de largura 4 lado a lado, e o gráfico e o
+histórico ocupando a linha inteira (12).
+
+% =====================================================================
+\section{Bloco 1 --- dados: gráfico, medidor e latência}
+
+\codigojs{\FLX}{88}{117}
+
+\begin{itemize}
+  \item Confere se a mensagem é válida antes de usar (\cmd{typeof d.mag !== "number"}): uma
+        mensagem quebrada não derruba o painel; o nó mostra ``mensagem inválida''.
+  \item \textbf{Gráfico}: o nó \cmd{ui-chart} desenha uma linha por \cmd{msg.topic}. Por isso
+        cada amostra vira três mensagens (\cmd{Ax}, \cmd{Ay}, \cmd{Az}). Pontos com mais de
+        60 s são descartados.
+  \item \textbf{Latência} = hora de chegada $-$ \cmd{ts} da placa, média das últimas 10. Só é
+        calculada quando o \cmd{ts} é hora de verdade (NTP), ou seja, maior que $10^{12}$ ms.
+  \item \cmd{node.status(...)}: o texto embaixo do nó no editor --- ótimo para depurar.
+\end{itemize}
+
+% =====================================================================
+\section{Bloco 2 --- placa online/offline (LWT)}
+
+\codigojs{\FLX}{152}{165}
+
+A saída 2 só manda algo quando o estado \textbf{muda} (online $\to$ offline ou o contrário): é
+o aviso para o Telegram. Se o Node-RED acabou de iniciar, a primeira mensagem não gera aviso.
+
+\subsection*{O cartão (template Vue)}
+\codigojs{\FLX}{169}{193}
+
+O \cmd{ui-template} aceita um componente \textbf{Vue}: HTML com variáveis
+(\cmd{\{\{ titulo \}\}}), propriedades calculadas (\cmd{computed}) e estilo. Quando chega uma
+mensagem, \cmd{this.msg} muda e o Vue redesenha o cartão sozinho --- cinza (sem notícia),
+verde (online) ou cinza-escuro (offline).
+
+% =====================================================================
+\section{Bloco 3 --- alarme e histórico}
+
+\codigojs{\FLX}{204}{247}
+
+\begin{enumerate}
+  \item \textbf{Hora}: a da placa se o NTP já sincronizou; senão, a de chegada. Nesse caso a
+        linha do histórico ganha um \cmd{*}.
+  \item \textbf{Sem duplicatas}: a placa republica o estado a cada reconexão. A chave
+        \cmd{n:estado} (ex.: \cmd{3:ALARME}) é guardada; mensagem com a mesma chave atualiza o
+        cartão, mas não entra no histórico.
+  \item \textbf{Histórico em disco}: \cmd{flow.get("historico", "arquivo")} --- o segundo
+        argumento escolhe o store \cmd{arquivo} (configurado no \cmd{settings.js}). Guarda os
+        50 últimos eventos, o mais novo primeiro.
+  \item \textbf{Telegram}: só em alarme \emph{novo}, com a vírgula decimal brasileira.
+\end{enumerate}
+
+\subsection*{O cartão do alarme}
+\codigojs{\FLX}{252}{281}
+
+\subsection*{Ao iniciar o Node-RED}
+Um nó \cmd{inject} com \cmd{once=True} dispara 2 s depois de iniciar e manda o histórico
+guardado para a tabela --- assim ele aparece mesmo antes de chegar qualquer alarme novo.
+
+% =====================================================================
+\section{Bloco 4 --- limiar: pedido e confirmação}
+
+\subsection*{Pedido (slider $\to$ MQTT)}
+\codigojs{\FLX}{315}{327}
+
+\begin{itemize}
+  \item O slider só envia quando você \textbf{solta} (\cmd{outs="end"}): arrastar não gera uma
+        rajada de pedidos.
+  \item O valor vai com \textbf{retenção}: se a placa estiver desligada, recebe o limiar
+        quando conectar.
+  \item Uma entrada separada assina o próprio tópico do limiar e posiciona o slider no valor
+        retido ao abrir o painel (\cmd{passthru=False} impede que isso vire um novo pedido).
+\end{itemize}
+
+\subsection*{Confirmação (ack da placa)}
+\codigojs{\FLX}{337}{351}
+
+Além do texto, a resposta atualiza as \textbf{faixas do medidor}: amarelo a partir do ponto de
+rearme ($L - H$) e vermelho a partir do limiar $L$. A histerese usada é a mesma regra da
+\cmd{deteccao.h} (no máximo 0,3 g, e nunca abaixo de 1,1 g de rearme).
+
+% =====================================================================
+\section{Bloco 5 --- Telegram}
+
+\codigojs{\FLX}{369}{398}
+
+Detalhes no PDF \cmd{20\_telegram}. Em resumo: o \emph{chat ID} vem de
+\cmd{env.get("TELEGRAM\_CHAT")}; avisos de impacto têm limite de 1 a cada 30 s (os
+suprimidos são contados); avisos de status passam sempre.
+
+\begin{viu}[Testes]
+P-01 a P-07 (painel) e TG-01 a TG-05 (Telegram), em \cmd{testes/nodered/REGISTRO\_PAINEL.md}.
+\end{viu}
+
+\end{document}

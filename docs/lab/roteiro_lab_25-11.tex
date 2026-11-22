@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Lab 25/11 --- roteiro de 2 horas}
+\input{../estudo/estilo}
+\geometry{margin=1.9cm}
+
+\newtcolorbox{cmdbox}{enhanced,colback=black!85,colframe=black!85,coltext=white,
+  fontupper=\ttfamily\small,boxrule=0pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  before upper=\raggedright}
+\newtcolorbox{passo}[2]{enhanced,breakable,colback=white,colframe=azul,boxrule=0.8pt,arc=2pt,
+  fonttitle=\bfseries,title={#1 \hfill #2},coltitle=white,colbacktitle=azul}
+\newcommand{\chk}{\ding{111}\ }
+
+\begin{document}
+\capa{Lab de quarta, 25/11}{Projeto 3: alarme, histerese e Telegram --- em 2 horas}%
+{Notebook com tudo no D: + placa ESP32 DevKit V1 e GY-521 da bancada, no hotspot do celular.}
+
+\begin{tcolorbox}[colback=laranjaclaro,colframe=laranja,title={Objetivo do dia (em ordem de prioridade)},fonttitle=\bfseries]
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Placa real funcionando}: impacto $\to$ LED/buzzer $\to$ painel $\to$ Telegram.
+  \item \textbf{Coletar dados reais} (6 capturas) para calibrar a detecção depois.
+  \item \textbf{Credenciais da turma} com o professor.
+\end{enumerate}
+Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 4) e garanta os itens 1
+(sem painel) e 2. Não gaste o lab inteiro numa coisa só.
+\end{tcolorbox}
+
+\section*{Cronograma}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Tempo} & \textbf{Etapa} & \textbf{Pronto quando\ldots} \\
+\midrule
+0:00--0:10 & 1. Montar o circuito & fios conferidos com a tabela; placa no USB \\
+0:10--0:20 & 2. Rede, broker e Node-RED & painel abre em \cmd{127.0.0.1:1880/dashboard} \\
+0:20--0:30 & 3. Gravar a placa & Serial mostra \cmd{[mqtt] conectado} \\
+0:30--0:55 & 4. Testes L-01 a L-10 & tabela da seção 5 preenchida \\
+0:55--1:25 & 5. Coleta de dados & 6 arquivos \cmd{lab\_*.csv} gravados \\
+1:25--1:40 & 6. Professor & credenciais / respostas anotadas (pode ser durante as capturas) \\
+1:40--1:50 & folga / plano B & --- \\
+1:50--2:00 & 7. Fechar & commit; desmontar; bancada arrumada \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{projeto}[Antes de sair de casa (ensaio de terça, seção A do ROTEIRO\_LAB\_25-11.md)]
+\chk hotspot do celular em \textbf{2,4 GHz} \quad
+\chk \cmd{wifi.json} com o hotspot \quad
+\chk rede do hotspot como \emph{Privada} e liberada no \textbf{Kaspersky} \quad
+\chk teste do celular em \cmd{https://IP:8883} \quad
+\chk notebook e celular carregados \quad
+\chk \textbf{cabo USB de dados}
+\end{projeto}
+
+\newpage
+% =====================================================================
+\section{Montar o circuito (0:00--0:10)}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Peça} & \textbf{Pino da peça} & \textbf{ESP32 DevKit V1} \\
+\midrule
+GY-521 (MPU6050) & VCC / GND & \textbf{3V3} / GND \\
+ & SDA / SCL & \textbf{GPIO 21} / \textbf{GPIO 22} \\
+LED vermelho & + (perna longa) via 220 $\Omega$ & \textbf{GPIO 26} (a outra perna no GND) \\
+LED verde \emph{(opcional)} & + via 220 $\Omega$ & GPIO 27 \\
+Buzzer & + & \textbf{GPIO 25} (transistor NPN se houver; módulo pequeno pode ir direto) \\
+Botão \emph{(opcional)} & um lado / outro & GPIO 33 / GND \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chk VCC do GY-521 no \textbf{3V3} (não no VIN/5V) \quad \chk GND comum \quad \chk placa \textbf{deitada e parada} ao ligar (calibra em 2 s)
+
+% =====================================================================
+\section{Rede, broker e Node-RED (0:10--0:20)}
+
+Conecte o \textbf{notebook ao hotspot}. Em cada janela nova do PowerShell, primeiro:
+\begin{cmdbox}
+cd "D:\textbackslash Projeto sistemas microprocessados"
+\end{cmdbox}
+
+\begin{passo}{2.1 Preparar a rede (janela 1)}{IP do hotspot, certificado, config.h}
+\begin{cmdbox}
+.\textbackslash broker\_local\textbackslash preparar\_rede.ps1
+\end{cmdbox}
+Anote o IP mostrado: \underline{\hspace{4cm}}. Se aparecer ``Falta (\ldots ADMINISTRADOR)'',
+a rede não ficou Privada: rode o comando mostrado num PowerShell de administrador.
+\end{passo}
+
+\begin{passo}{2.2 Broker (janela 1)}{deixe aberta}
+\begin{cmdbox}
+.\textbackslash broker\_local\textbackslash iniciar\_broker\_local.ps1
+\end{cmdbox}
+\end{passo}
+
+\begin{passo}{2.3 Node-RED (janela 2)}{deixe aberta}
+\begin{cmdbox}
+cd "D:\textbackslash Projeto sistemas microprocessados"\\
+.\textbackslash nodered\textbackslash iniciar\_node\_red.ps1
+\end{cmdbox}
+Espere \cmd{Connected to broker}. Navegador: \textbf{http://127.0.0.1:1880/dashboard}.
+\end{passo}
+
+% =====================================================================
+\section{Gravar a placa (0:20--0:30)}
+
+\begin{passo}{3.1 Achar a porta (janela 3)}{COMx}
+\begin{cmdbox}
+cd "D:\textbackslash Projeto sistemas microprocessados"\\
+D:\textbackslash iot\textbackslash ferramentas\textbackslash venv\textbackslash Scripts\textbackslash python.exe .\textbackslash testes\textbackslash lab\textbackslash capturar\_csv.py -{}-listar
+\end{cmdbox}
+Porta da placa (linha com \cmd{<- provavelmente a placa}): \textbf{COM}\underline{\hspace{1cm}}
+\end{passo}
+
+\begin{passo}{3.2 Compilar e gravar (janela 3)}{cerca de 2 min}
+\begin{cmdbox}
+.\textbackslash firmware\textbackslash compilar.ps1 -Porta COM5
+\end{cmdbox}
+(troque \cmd{COM5} pela sua). Se parar em \cmd{Connecting....\_\_\_\_}: \textbf{segure o botão BOOT}
+da placa até começar a gravar.
+\end{passo}
+
+\begin{passo}{3.3 Monitor Serial}{115200 baud}
+Arduino IDE $\to$ \emph{Tools $\to$ Port} = COMx $\to$ \emph{Serial Monitor} a \textbf{115200}.
+Aperte o botão \textbf{EN} da placa para ver a partida do começo. Esperado, em ordem:
+\cmd{WHO\_AM\_I = 0x68} $\to$ \cmd{[calib] offsets} $\to$ \cmd{[wifi] conectado} $\to$ \cmd{[mqtt] conectado}.
+\end{passo}
+
+\newpage
+% =====================================================================
+\section{Testes (0:30--0:55)}
+
+\renewcommand{\arraystretch}{1.55}
+\begin{center}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{4.6cm} X}
+\toprule
+\textbf{\#} & \textbf{Fazer} & \textbf{Esperado} & \textbf{Obtido} \\
+\midrule
+L-01 & ligar a placa deitada & \cmd{WHO\_AM\_I = 0x68}; \cmd{offsets} & \\
+L-02 & --- & \cmd{[wifi] conectado}; \cmd{[mqtt] conectado} & \\
+L-03 & olhar a janela 1 (broker) & \cmd{New client ... u'esp32'} & \\
+L-04 & inclinar a placa & painel ``Placa ONLINE''; gráfico mexendo; sem alarme & \\
+L-05 & batida forte & LED + buzzer; painel vermelho; Telegram & \\
+L-06 & sacudir sem parar & \textbf{um} alarme só (histerese) & \\
+L-07 & slider em 4,0 & ``✔ placa aplicou 4,00 g''; batida média não dispara & \\
+L-08 & \textbf{desligar o hotspot} e bater & LED/buzzer funcionam; após cerca de 22 s painel OFFLINE & \\
+L-09 & religar o hotspot & reconecta; alarme sem rede chega ao histórico e Telegram & \\
+L-10 & digitar \cmd{estado} no Serial & \cmd{perdidas=0 erros\_i2c=0} & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Depois do L-07, volte o slider para \textbf{2,5}. No L-08, o \emph{notebook} também sai do
+hotspot --- o painel volta junto quando a rede voltar.
+
+% =====================================================================
+\section{Coleta de dados (0:55--1:25)}
+
+\textbf{Feche o Monitor Serial da IDE} (a porta só aceita um programa). Para cada linha,
+troque \cmd{R} e \cmd{S}:
+\begin{cmdbox}
+D:\textbackslash iot\textbackslash ferramentas\textbackslash venv\textbackslash Scripts\textbackslash python.exe .\textbackslash testes\textbackslash lab\textbackslash capturar\_csv.py -{}-porta COM5 -{}-segundos S -{}-rotulo R
+\end{cmdbox}
+
+\renewcommand{\arraystretch}{1.45}
+\begin{center}
+\begin{tabularx}{\textwidth}{l c X l}
+\toprule
+\textbf{R} & \textbf{S} & \textbf{Durante a captura} & \textbf{Resumo (pico / ruído / alarmes)} \\
+\midrule
+\cmd{repouso} & 120 & nada: placa parada & \\
+\cmd{leve} & 30 & cerca de 5 batidas leves na bancada, a cada 5 s & \\
+\cmd{media} & 30 & cerca de 5 batidas médias & \\
+\cmd{forte} & 30 & cerca de 5 batidas fortes (sem estragar nada) & \\
+\cmd{mexer} & 30 & pegar, andar, inclinar (não deveria disparar) & \\
+\cmd{vibracao} & 30 & batidinhas contínuas & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Se der errado}
+
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} X}
+\toprule
+\textbf{Sintoma} & \textbf{O que fazer} \\
+\midrule
+Nenhuma porta COM & trocar o cabo (de dados); outra porta USB; esperar 1--2 min o driver (CP210x/CH340) \\
+Gravação para em \cmd{Connecting...} & segurar \textbf{BOOT} até começar \\
+\cmd{MPU6050 nao responde} & SDA 21 / SCL 22 trocados? VCC no 3V3? GND comum? \\
+\cmd{[wifi]} nunca conecta & hotspot em 5 GHz? senha do \cmd{wifi.json}? celular longe? \\
+\cmd{[mqtt] falhou, estado = -2} & firewall (Kaspersky) ou IP mudou: rodar \cmd{preparar\_rede.ps1} de novo, reiniciar o broker e \textbf{regravar} a placa. Persistiu $>$10 min: \textbf{plano B} \\
+\cmd{estado = 5} (não autorizado) & \cmd{config.h} antigo: \cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1} e regravar \\
+Painel sem dados, Serial OK & broker da janela 1 está aberto? Node-RED mostra \cmd{Connected}? \\
+Telegram não chega & o hotspot tem internet (dados móveis)? \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{tcolorbox}[colback=red!5,colframe=vermelho,title={Plano B: broker público, sem TLS},fonttitle=\bfseries]
+\begin{cmdbox}
+.\textbackslash broker\_local\textbackslash gerar\_config.ps1 -Publico\\
+.\textbackslash firmware\textbackslash compilar.ps1 -Porta COM5
+\end{cmdbox}
+A placa sai para a internet (conexão de saída: o firewall não barra). Veja no \textbf{MQTT Explorer}:
+\cmd{broker.hivemq.com:1883}, sem TLS, assinando \textbf{só} \cmd{ufabc-db33092c/\#}. Alarme local,
+histerese e coleta de dados funcionam igual; painel e Telegram ficam fora.
+\textbf{Depois do lab}: \cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1} (volta ao normal).
+\end{tcolorbox}
+
+% =====================================================================
+\section{Professor (pode ser durante as capturas)}
+
+\chk credenciais da turma: host, porta, usuário/senha, \cmd{ca.crt}, \textbf{ramo de tópicos} permitido\\
+\chk Dashboard 2.0 serve? \quad \chk Telegram serve como notificação? \quad \chk prazo/formato do relatório
+
+% =====================================================================
+\section{Fechar (1:50--2:00)}
+
+\begin{cmdbox}
+git add docs/dados testes/lab\\
+git commit -m "Lab 25/11: testes L-01 a L-10 e dados reais"\\
+git push
+\end{cmdbox}
+Ctrl+C nas janelas do broker e do Node-RED. Desmontar e devolver as peças da bancada.
+
+\end{document}

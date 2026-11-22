@@ -10,6 +10,8 @@ param([string]$Pasta = "Fase 1", [string]$Filtro = "*")
 $tex = "D:\texlive\2026\bin\windows\pdflatex.exe"
 $dir = Join-Path $PSScriptRoot $Pasta
 $falhas = 0
+# copias ASCII do codigo com acentos/emojis (o listings do pdflatex nao os aceita)
+& "D:\iot\ferramentas\venv\Scripts\python.exe" (Join-Path $PSScriptRoot "preparar_codigo.py") | Out-Null
 Push-Location $dir
 try {
   foreach ($f in Get-ChildItem -Filter "$Filtro.tex") {

@@ -67,3 +67,6 @@ desktop.ini
 
 # ===== Wokwi: copia gerada por wokwi/preparar_wokwi.ps1 =====
 wokwi/projeto/
+
+# ===== Copias ASCII do codigo para os PDFs (geradas) =====
+docs/estudo/_codigo/

@@ -1,0 +1,128 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 2 --- Telegram}
+\input{../estilo}
+\newcommand{\CT}{\NR configurar_telegram.ps1}
+\newcommand{\FLX}{\COD montar_fluxo.py}
+
+\begin{document}
+\capa{Avisos no Telegram}{O bot, o chat ID, o limite de mensagens e a segurança}%
+{Bot: \cmd{@alarme\_ufabc\_bot}. Arquivos: \cmd{nodered/configurar\_telegram.ps1} e o bloco 5
+do fluxo. Segredos em \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash telegram.json}.}
+
+\tableofcontents
+
+% =====================================================================
+\section{Como um bot do Telegram funciona}
+
+Um \textbf{bot} é uma conta do Telegram controlada por um programa, não por uma pessoa. O
+programa conversa com os servidores do Telegram por uma API na internet
+(\cmd{https://api.telegram.org/bot<TOKEN>/<método>}):
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.4cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.6cm] (n) {\textbf{Node-RED}\\\small no notebook};
+  \node[caixa,fill=azulclaro,draw=azul,text width=3.0cm,right=of n] (t) {\textbf{servidores do Telegram}\\\small api.telegram.org};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.4cm,right=of t] (c) {\textbf{seu celular}};
+  \draw[seta] (n)--node[above,font=\scriptsize]{\cmd{sendMessage}}node[below,font=\scriptsize]{HTTPS}(t);
+  \draw[seta] (t)--node[above,font=\scriptsize]{notificação}(c);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item A conexão é \textbf{de saída} (o notebook chama a internet): firewall e hotspot não
+        atrapalham.
+  \item Os métodos usados: \cmd{getMe} (quem sou eu?), \cmd{getUpdates} (mensagens recebidas) e
+        \cmd{sendMessage} (enviar).
+\end{itemize}
+
+% =====================================================================
+\section{Token e chat ID}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+ & \textbf{Token} & \textbf{Chat ID} \\
+\midrule
+O que é & a ``senha'' do bot: quem tem, controla o bot & o número da conversa para onde mandar \\
+De onde vem & o @BotFather entrega ao criar o bot & descoberto pelo \cmd{getUpdates} \\
+É segredo? & \textbf{sim} --- nunca em print, slide ou git & pouco (sem o token, não serve para nada) \\
+Se vazar & \cmd{/revoke} no BotFather gera outro & --- \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{projeto}[Por que mandar um ``oi'' para o bot antes]
+Um bot \textbf{não pode iniciar conversa} com ninguém: é a proteção do Telegram contra spam.
+Quando você manda uma mensagem, a conversa passa a existir, o \emph{chat ID} aparece no
+\cmd{getUpdates} e o bot pode responder nela.
+\end{projeto}
+
+% =====================================================================
+\section{O script configurar\_telegram.ps1}
+
+\subsection*{Validação do arquivo e do token}
+\codigops{\CT}{14}{36}
+
+\begin{itemize}
+  \item Confere o formato do token (\cmd{números:letras}) antes de chamar a internet --- pega
+        erros de cópia (faltou um pedaço, sobrou um espaço).
+  \item O token entra no endereço da API, mas \textbf{nunca é impresso}. Os erros mostram só o
+        código HTTP: \cmd{401} = token recusado.
+\end{itemize}
+
+\subsection*{Descobrir o chat ID e testar}
+\codigops{\CT}{38}{63}
+
+O \cmd{getUpdates} devolve as mensagens recebidas pelo bot. O script pega a \textbf{última
+conversa privada}, grava o \cmd{chat\_id} no \cmd{telegram.json} e manda a mensagem de teste.
+
+\begin{viu}[TG-01: o que aconteceu de verdade]
+Na 1ª tentativa o \cmd{getUpdates} veio \textbf{vazio}, apesar do ``oi'' ter sido enviado. Depois
+de uma mensagem nova ao bot (``teste oi''), o \emph{chat ID} foi encontrado e a mensagem de teste
+chegou. O envio demorou mais de 60 s --- a rede respondeu devagar --- mas completou.
+\end{viu}
+
+% =====================================================================
+\section{No Node-RED}
+
+\subsection*{O nó de configuração do bot}
+\codigops{\FLX}{358}{367}
+
+\begin{itemize}
+  \item \cmd{updatemode="none"}: o bot só \emph{envia}. Não fica perguntando ao Telegram por
+        mensagens novas (\emph{polling}) --- menos tráfego e nada de comandos de estranhos.
+  \item \cmd{addressfamily="4"}: força IPv4. Em algumas redes o IPv6 ``existe mas não funciona''
+        e deixa as conexões lentas.
+  \item O token fica no arquivo de credenciais como \cmd{\$\{TELEGRAM\_TOKEN\}}.
+\end{itemize}
+
+\subsection*{A função com o limite de 30 s}
+\codigojs{\FLX}{369}{398}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[-{Stealth},thick] (0,0) -- (13.5,0) node[right,font=\scriptsize]{tempo (s)};
+  \foreach \x/\l in {0/0,3/10,9/30,10.5/35} \draw (\x,0.1)--(\x,-0.1) node[below,font=\scriptsize]{\l};
+  \fill[laranjaclaro] (0,0.2) rectangle (9,0.9);
+  \node[font=\scriptsize] at (4.5,0.55) {janela de 30 s};
+  \node[fill=verde,text=white,font=\scriptsize,rounded corners=1pt] at (0,1.5) {impacto 1: \textbf{aviso}};
+  \node[fill=cinza,text=white,font=\scriptsize,rounded corners=1pt] at (3.6,1.5) {impacto 2: suprimido (conta 1)};
+  \node[fill=verde,text=white,font=\scriptsize,rounded corners=1pt,align=center] at (10.5,1.6) {impacto 3: \textbf{aviso}\\``(+1 impacto\ldots)''};
+  \draw[dashed] (0,1.25)--(0,0.9); \draw[dashed] (3,1.25)--(3,0.9); \draw[dashed] (10.5,1.2)--(10.5,0.05);
+\end{tikzpicture}
+\end{center}
+
+\begin{viu}[TG-02 a TG-04]
+TG-02: ``⚠ Impacto detectado: 4,28 g\ldots'' chegou no celular. TG-03: ``📴 Placa OFFLINE'' ao fechar
+o simulador. TG-04: exatamente a sequência do desenho acima.
+\end{viu}
+
+\begin{banca}
+``Por que não mandar um aviso por impacto?'' --- Uma batida com quique, ou alguém mexendo na
+mesa, gera vários alarmes em poucos segundos. Avisar todos vira spam e as pessoas param de
+ler. Com o limite, o primeiro aviso chega na hora e os seguintes são resumidos --- sem perder
+a informação de quantos foram.
+\end{banca}
+
+\end{document}

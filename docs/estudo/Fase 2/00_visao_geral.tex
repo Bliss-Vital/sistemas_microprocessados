@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Fase 2 --- Visão geral}
+\input{../estilo}
+
+\begin{document}
+\capa{Visão geral da Fase 2}{Painel no Node-RED e avisos no Telegram}%
+{O que foi construído, por que foi feito assim e o que os testes provaram
+(\emph{Fase 2 --- Node-RED e notificação, sem hardware}, no \texttt{PLANEJAMENTO.md}).}
+
+\begin{tcolorbox}[colback=white,colframe=cinza,boxrule=0.4pt,arc=2pt,title={Os outros PDFs desta pasta},fonttitle=\bfseries,coltitle=white,colbacktitle=cinza]
+\begin{tabular}{@{}ll@{}}
+\cmd{10\_fluxo\_node\_red} & o fluxo nó a nó, com o código de cada função \\
+\cmd{20\_telegram} & o bot, o \emph{chat ID}, o limite de mensagens e a segurança do token \\
+\cmd{30\_scripts} & os scripts que geram o fluxo e iniciam o Node-RED \\
+\end{tabular}
+\end{tcolorbox}
+
+\tableofcontents
+
+% =====================================================================
+\section{O que foi construído}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.0cm]
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.6cm] (p) {\textbf{placa}\\\small ou simulador};
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.4cm,right=of p] (b) {\textbf{broker}\\\small TLS 8883};
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.6cm,right=of b] (n) {\textbf{Node-RED}\\\small usuário \cmd{painel}};
+  \node[caixa,fill=white,draw=azul,text width=2.8cm,above right=0.1cm and 1.0cm of n] (d) {\textbf{painel}\\\small navegador};
+  \node[caixa,fill=white,draw=azul,text width=2.8cm,below right=0.1cm and 1.0cm of n] (t) {\textbf{Telegram}\\\small celular};
+  \draw[seta] (p)--(b); \draw[seta,<->] (b)--(n); \draw[seta] (n)--(d); \draw[seta] (n)--(t);
+\end{tikzpicture}
+\end{center}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.1cm} X}
+\toprule
+\textbf{Peça} & \textbf{Para que serve} \\
+\midrule
+\cmd{fluxo\_alarme.json} & o fluxo do Node-RED (o arquivo de verdade que o Node-RED usa e salva) \\
+\cmd{montar\_fluxo.py} & gera o fluxo a partir de código legível \\
+\cmd{iniciar\_node\_red.ps1} & inicia o Node-RED com as credenciais do perfil ativo \\
+\cmd{configurar\_telegram.ps1} (os quatro em \cmd{nodered/}) & confere o token e descobre o \emph{chat ID} \\
+\cmd{REGISTRO\_PAINEL.md} (em \cmd{testes/nodered/}) & os testes P-01 a P-07 e TG-01 a TG-05 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{O painel}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  g/.style={draw=azul,thick,rounded corners=3pt,fill=white,align=center,font=\small},
+  t/.style={font=\scriptsize\bfseries\color{azul},anchor=north west}]
+  \fill[cinzaclaro] (-0.2,-0.2) rectangle (15.2,7.4);
+  \node[g,minimum width=4.6cm,minimum height=2.3cm] at (2.4,6.0) {};
+  \node[t] at (0.15,7.1) {Estado};
+  \node[fill=red!75!black,text=white,rounded corners=2pt,minimum width=4cm,font=\bfseries] at (2.4,6.2) {IMPACTO! / Normal};
+  \node[fill=green!40!black,text=white,rounded corners=2pt,minimum width=4cm,font=\scriptsize] at (2.4,5.35) {Placa ONLINE / OFFLINE};
+  \node[g,minimum width=4.6cm,minimum height=2.3cm] at (7.5,6.0) {};
+  \node[t] at (5.25,7.1) {Magnitude};
+  \node[font=\small,align=center] at (7.5,5.9) {medidor $|a|$ (0--8 g)\\\scriptsize verde / amarelo / vermelho\\\scriptsize latência: 3 ms};
+  \node[g,minimum width=4.6cm,minimum height=2.3cm] at (12.6,6.0) {};
+  \node[t] at (10.35,7.1) {Limiar de alarme};
+  \node[font=\small,align=center] at (12.6,5.9) {slider 1,2--8 g\\\scriptsize ``✔ placa aplicou 3,00 g''};
+  \node[g,minimum width=14.8cm,minimum height=2.0cm] at (7.5,3.4) {};
+  \node[t] at (0.15,4.35) {Aceleração (últimos 60 s)};
+  \draw[azul,thick] plot[smooth] coordinates {(0.6,3.6) (3,3.55) (5,3.65) (6,4.1) (6.3,2.8) (6.6,3.6) (9,3.6) (14.4,3.55)};
+  \draw[laranja,thick] (0.6,3.0) -- (14.4,3.0);
+  \draw[verde,thick] (0.6,2.8) -- (14.4,2.8);
+  \node[g,minimum width=14.8cm,minimum height=1.6cm] at (7.5,1.0) {};
+  \node[t] at (0.15,1.75) {Histórico de eventos};
+  \node[font=\scriptsize\ttfamily] at (7.5,0.9) {Data e hora | Evento | |a| (g) | Limiar (g) | Nº};
+\end{tikzpicture}
+\end{center}
+
+% =====================================================================
+\section{A decisão principal: nenhuma senha no fluxo}
+
+O Node-RED precisa da senha do broker e do token do Telegram. Se eles ficassem no fluxo,
+iriam para o GitHub, para prints e para o relatório. A solução foi a mesma do firmware:
+\textbf{os segredos ficam em \cmd{D:\textbackslash iot\textbackslash segredos}} e chegam ao
+Node-RED por \textbf{variáveis de ambiente}.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm and 1.1cm,
+  a/.style={caixa,fill=azulclaro,draw=azul,text width=3.7cm,font=\small}]
+  \node[a] (s) {\cmd{D:\textbackslash iot\textbackslash segredos}\\\scriptsize perfil.json, telegram.json};
+  \node[a,right=of s,fill=laranjaclaro,draw=laranja] (i) {\cmd{iniciar\_node\_red.ps1}\\\scriptsize lê e cria as variáveis};
+  \node[a,right=of i,fill=verdeclaro,draw=verde] (n) {Node-RED\\\scriptsize nós com \cmd{\$\{MQTT\_SENHA\}}};
+  \draw[seta] (s)--(i); \draw[seta] (i)--node[above,font=\scriptsize]{\cmd{\$env:}}(n);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item No fluxo, o campo do endereço do broker contém \cmd{\$\{MQTT\_HOST\}}; o da senha,
+        \cmd{\$\{MQTT\_SENHA\}}. O Node-RED troca pelo valor da variável ao carregar.
+  \item As variáveis só existem \textbf{na janela} em que o Node-RED foi iniciado. Fechou a
+        janela, sumiram.
+  \item Trocar de broker (local $\to$ turma) é \cmd{usar\_perfil.ps1 turma} e reiniciar o
+        Node-RED. O fluxo não muda.
+\end{itemize}
+
+\begin{viu}[TG-05]
+No \cmd{fluxo\_alarme.json}, o único ``password'' é um campo \textbf{vazio} de proxy. O arquivo
+de credenciais contém só \cmd{\$\{MQTT\_USUARIO\}}, \cmd{\$\{MQTT\_SENHA\}} e
+\cmd{\$\{TELEGRAM\_TOKEN\}} --- e mesmo assim é ignorado pelo git.
+\end{viu}
+
+% =====================================================================
+\section{``Comandar não é confirmar''}
+
+O slider do limiar não muda nada sozinho: ele \emph{pede}. O painel mostra
+``⏳ pedido 3,00 g, aguardando a placa\ldots'' e só troca para ``✔ placa aplicou 3,00 g''
+quando a placa responde no tópico \cmd{threshold/ack}. Se o valor for inválido, a placa
+recusa e o painel mostra ``✖ placa recusou o pedido; continua em 2,50 g''.
+
+\begin{center}
+\begin{tikzpicture}[node distance=2.6cm]
+  \node[caixa,fill=verdeclaro,draw=verde,text width=2.2cm] (n) {painel};
+  \node[caixa,fill=azulclaro,draw=azul,text width=2.2cm,right=of n] (b) {broker};
+  \node[caixa,fill=laranjaclaro,draw=laranja,text width=2.2cm,right=of b] (p) {placa};
+  \draw[seta] ([yshift=3mm]n.east) -- node[above,font=\scriptsize]{\cmd{threshold} = 3.00 (retido)} ([yshift=3mm]b.west);
+  \draw[seta] ([yshift=3mm]b.east) -- node[above,font=\scriptsize]{3.00} ([yshift=3mm]p.west);
+  \draw[seta] ([yshift=-3mm]p.west) -- node[below,font=\scriptsize]{\cmd{ack}: aceito} ([yshift=-3mm]b.east);
+  \draw[seta] ([yshift=-3mm]b.west) -- node[below,font=\scriptsize]{``✔ aplicou''} ([yshift=-3mm]n.east);
+\end{tikzpicture}
+\end{center}
+
+É a frase do manual do professor: a PubSubClient publica sem confirmação (QoS 0), então
+só a resposta da placa prova que o comando foi aplicado.
+
+% =====================================================================
+\section{Os testes}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Teste} & \textbf{Resultado} \\
+\midrule
+P-01 & Node-RED conectado com TLS como \cmd{painel}; 5 tópicos assinados \\
+P-02 & histórico gravado em disco (\cmd{context\textbackslash aba\_alarme\textbackslash flow.json}) \\
+P-03 a P-07 & repouso, impacto, limiar com confirmação, placa offline/online, vibração (um alarme só) --- conferidos na tela \\
+TG-01 & token válido, \emph{chat ID} descoberto, mensagem de teste chegou \\
+TG-02 & impacto de 4,28 g no simulador $\to$ aviso no celular \\
+TG-03 & simulador saiu $\to$ ``📴 Placa OFFLINE'' no celular \\
+TG-04 & limite de 30 s: o 2º impacto não gerou aviso; o 3º veio com ``(+1 impacto\ldots)'' \\
+TG-05 & nenhum segredo no fluxo \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Lições}
+
+\begin{banca}
+``Como o painel sabe que a placa caiu?'' --- Pelo LWT: ao conectar, a placa deixa com o
+broker uma mensagem \cmd{offline} retida. Se ela some sem se despedir (falta de energia, Wi-Fi
+caiu), o broker espera 1,5 × keepalive (22,5 s) e publica essa mensagem. O painel assina o
+tópico de status e mostra ``Placa OFFLINE''; o Telegram avisa.
+\end{banca}
+
+\begin{banca}
+``Por que o histórico não duplica quando a placa reconecta?'' --- A placa republica o estado
+a cada conexão (para corrigir o retido desatualizado). O painel guarda a última combinação
+\emph{número do alarme + estado} e só registra quando ela muda.
+\end{banca}
+
+\begin{banca}
+``E se baterem várias vezes seguidas? O Telegram vira spam?'' --- Não: no máximo um aviso de
+impacto a cada 30 s. Os impactos dentro da janela não são esquecidos: o próximo aviso diz
+quantos foram (TG-04). Avisos de placa offline/online passam sempre.
+\end{banca}
+
+\end{document}
