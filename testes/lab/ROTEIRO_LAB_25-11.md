@@ -9,85 +9,162 @@
 
 ---
 
-## A. Na terça, em casa (ensaio, ~20 min)
+## A. Ensaio em casa (~20 min) — **feito no dom 22/11**
 
-- [ ] **Hotspot do celular em 2,4 GHz.** O ESP32 não conecta em 5 GHz.
+- [x] **Hotspot do celular em 2,4 GHz.** `FOGUETE2.0`: 2,4 GHz, canal 11, WPA2-Personal (conferido com `netsh wlan show interfaces`). O ESP32 não conecta em 5 GHz.
   - **Android:** *Ponto de acesso* → *Banda* → 2,4 GHz.
   - **iPhone:** ative *Maximizar compatibilidade*.
   - Anote o nome e a senha.
-- [ ] **`D:\iot\segredos\wifi.json`** com a rede do hotspot (Bloco de Notas):
+- [x] **`D:\iot\segredos\wifi.json`** *(22/11: SSID `FOGUETE2.0`; `config.h` regerado e firmware compilado: 80% flash / 14% RAM)* com a rede do hotspot (Bloco de Notas):
   ```json
   { "ssid": "NOME_DO_HOTSPOT", "senha": "SENHA_DO_HOTSPOT" }
   ```
-- [ ] **Conectar o notebook ao hotspot** e rodar:
+- [x] **Conectar o notebook ao hotspot** e rodar:
   ```
   & "D:\Projeto sistemas microprocessados\broker_local\preparar_rede.ps1"
   ```
   O script reemite o certificado com o IP do hotspot, abre o broker para a rede, gera o `config.h` e lista o que falta.
-- [ ] Rodar **como administrador** o comando que ele mostrar para a rede ficar *Privada*:
+- [x] Rodar **como administrador** o comando que ele mostrar para a rede ficar *Privada*:
   `Set-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -NetworkCategory Private`
-- [ ] **No Kaspersky:** *Configurações → Proteção → Firewall*.
+- [x] **No Kaspersky:** *Configurações → Proteção → Firewall*. *(22/11: `FOGUETE2.0` como **Confiável** + `mosquitto.exe` liberado; `INSTALACOES.md` C5–C6)*
   - Em **Redes**, marque a rede do hotspot como **Rede local** (ou *Confiável*).
   - Se houver *Regras de aplicativos*, permita o `D:\iot\ferramentas\mosquitto\mosquitto.exe` a **receber conexões**.
   - Os nomes dos menus mudam um pouco entre versões.
-- [ ] **Teste sem placa.** Suba o broker (`broker_local\iniciar_broker_local.ps1`) e, do **celular** (ele é o roteador do hotspot), abra no navegador `https://IP_DO_NOTEBOOK:8883`:
+- [x] **Teste sem placa.** Suba o broker (`broker_local\iniciar_broker_local.ps1`) e, do **celular** (ele é o roteador do hotspot), abra no navegador `https://IP_DO_NOTEBOOK:8883`:
   - **erro de certificado ou "conexão recusada/encerrada" na hora** → a porta está **aberta**;
   - **fica carregando até "tempo esgotado"** → a porta está **bloqueada**: revise o Kaspersky.
-- [ ] Anotar o IP do notebook no hotspot: `__________` (costuma se repetir na mesma rede).
-- [ ] Registrar no `INSTALACOES.md`, seção C, o que mudou: o perfil da rede e as regras do Kaspersky.
-- [ ] Carregar o notebook e o celular. Levar um **cabo USB de dados**, não só de carga.
+- [x] Anotar o IP do notebook no hotspot: **`192.168.155.62`** (celular/gateway: `192.168.155.35`; costuma se repetir na mesma rede).
+  - **Resultado (22/11):** do notebook, MQTT com TLS e validação pelo IP do hotspot: publicou e recebeu. Do celular, `https://192.168.155.62:8883` deu **`ERR_EMPTY_RESPONSE` na hora** → porta **aberta**; no log do broker: `New connection from 192.168.155.35`, `certificate unknown` (esperado no navegador) e `First packet not CONNECT`.
+- [x] Registrar no `INSTALACOES.md`, seção C, o que mudou: o perfil da rede e as regras do Kaspersky.
+- [ ] Carregar o notebook e o celular e separar o cabo USB de dados (ver seção B).
 
 ---
 
-## B. Na bancada: montagem
+## B. Antes de sair de casa (quarta de manhã)
 
-| GY-521 / peça | Pino do ESP32 DevKit V1 |
-|---|---|
-| VCC / GND | 3V3 / GND |
-| SDA / SCL | **GPIO 21 / GPIO 22** |
-| LED vermelho (+ 220 Ω) | GPIO 26 |
-| LED verde (+ 220 Ω) *(opcional)* | GPIO 27 |
-| Buzzer | GPIO 25 (via transistor NPN, se houver; um buzzer pequeno de módulo pode ir direto) |
-| Botão *(opcional)* | GPIO 33 e GND |
+- [ ] Notebook e celular **carregados**; carregador do notebook na mochila.
+- [ ] **Cabo USB de dados** (um que já tenha transferido arquivos; cabo só de carga não grava a placa).
+- [ ] Este roteiro aberto no notebook ou no celular.
 
-- [ ] Placa no USB → descobrir a porta:
-  ```
-  D:\iot\ferramentas\venv\Scripts\python.exe "D:\Projeto sistemas microprocessados\testes\lab\capturar_csv.py" --listar
-  ```
-  Procure a linha marcada `<- provavelmente a placa` (CP210x ou CH340).
-  - **Se não aparecer porta nenhuma:** troque o cabo. Se continuar, falta o driver do chip USB (o Windows Update costuma instalar sozinho em 1 a 2 min).
+---
 
-## C. Na bancada: subir tudo
+## C. Na bancada, passo a passo
 
-1. [ ] Notebook no hotspot → `broker_local\preparar_rede.ps1` (de novo: o IP pode ter mudado).
-2. [ ] **Janela 1:** `broker_local\iniciar_broker_local.ps1`
-3. [ ] **Janela 2:** `nodered\iniciar_node_red.ps1` → painel em http://127.0.0.1:1880/dashboard
-4. [ ] **Gravar a placa:** `firmware\compilar.ps1 -Porta COMx`. Se travar em `Connecting...`, **segure o botão BOOT** da placa até começar a gravar.
-5. [ ] Monitor Serial a 115200: IDE do Arduino (ou outro), na mesma porta.
+> Em todo comando abaixo: abra o **Terminal** do Windows (PowerShell) e cole as linhas. Cada janela de terminal fica aberta até o fim do lab.
+
+### C1. Celular e notebook na rede (~3 min)
+
+1. [ ] No celular: **dados móveis LIGADOS** (o hotspot passa a internet adiante: o Telegram do Node-RED e o relógio NTP da placa precisam dela).
+2. [ ] Ligar o **ponto de acesso `FOGUETE2.0`** (já está em 2,4 GHz). Se o Android tiver *"Desligar automaticamente quando ninguém estiver conectado"*, desative.
+3. [ ] No notebook: ícone de Wi-Fi → **`FOGUETE2.0`** → Conectar.
+4. [ ] **Janela 1** (fica para o broker):
+   ```
+   cd "D:\Projeto sistemas microprocessados"
+   .\broker_local\preparar_rede.ps1
+   ```
+   Leia a primeira linha: `Rede: FOGUETE2.0 ... | IP do notebook: ... | tipo: Private`.
+   - **IP = `192.168.155.62`** (o do ensaio): nada mudou.
+   - **IP diferente:** tudo bem, o script já refez o certificado e o `config.h` com o IP novo. Siga em frente: a gravação do passo 11 leva o IP novo para a placa.
+   - **`tipo: Public`:** rode, num terminal **como administrador**: `Set-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -NetworkCategory Private`
+   - O aviso *"Firewall do Windows INATIVO ... Kaspersky"* e a sugestão `New-NetFirewallRule` são **normais**: o Kaspersky já foi liberado no ensaio (rede Confiável + `mosquitto.exe`).
+
+### C2. Broker (~1 min) — Janela 1
+
+5. [ ] Na mesma Janela 1:
+   ```
+   .\broker_local\iniciar_broker_local.ps1
+   ```
+   Esperado: `Opening ipv4 listen socket on port 8883` e nenhuma linha de erro. **Deixe a janela aberta**: é aqui que aparece a placa conectando.
+   - Se o Kaspersky perguntar sobre o `mosquitto.exe`: **Permitir**.
+
+### C3. Painel (~1 min) — Janela 2
+
+6. [ ] Abra outra janela do Terminal:
+   ```
+   cd "D:\Projeto sistemas microprocessados"
+   .\nodered\iniciar_node_red.ps1
+   ```
+   Esperado: `Server now running at http://127.0.0.1:1880/` e `Connected to broker`.
+7. [ ] No navegador: **http://127.0.0.1:1880/dashboard** → "Placa OFFLINE" (normal: a placa ainda não foi gravada).
+
+### C4. Montagem e gravação da placa (~10 min) — Janela 3
+
+8. [ ] **Confira a placa da bancada:** deve ser um **ESP32 DevKit** com o módulo metálico escrito **ESP32-WROOM-32** (30 ou 38 pinos, um só conector USB). Se for **ESP32-S3** ou **C3** (está escrito no módulo; a S3 costuma ter dois USB), **pare aqui**: o firmware é para o WROOM-32, e a S3 nem tem GPIO 22. Faça a coleta com a placa de um colega ou peça ajuda para adaptar.
+9. [ ] **Ligações** (com a placa **fora** do USB):
+
+   | GY-521 / peça | Pino do ESP32 DevKit V1 |
+   |---|---|
+   | VCC / GND | **3V3** / GND |
+   | SDA / SCL | **GPIO 21 / GPIO 22** (escritos `D21` / `D22` na placa) |
+   | LED vermelho (+ 220 Ω para o GND) | GPIO 26 |
+   | LED verde (+ 220 Ω) *(opcional)* | GPIO 27 |
+   | Buzzer | GPIO 25 (via transistor NPN, se houver; um buzzer pequeno de módulo pode ir direto) |
+   | Botão *(opcional)* | GPIO 33 e GND |
+
+   O mínimo para o lab é **só o GY-521** (4 fios). LED e buzzer entram se a bancada tiver.
+10. [ ] Placa no USB. **Janela 3**:
+    ```
+    D:\iot\ferramentas\venv\Scripts\python.exe "D:\Projeto sistemas microprocessados\testes\lab\capturar_csv.py" --listar
+    ```
+    Anote a porta marcada `<- provavelmente a placa` (CP210x ou CH340): **COM____**
+    - **Nenhuma porta:** troque o cabo. Se continuar, falta o driver do chip USB (o Windows Update costuma instalar sozinho em 1 a 2 min; tire e ponha o cabo).
+11. [ ] Gravar (troque `COM5` pela sua porta; leva ~2 min):
+    ```
+    cd "D:\Projeto sistemas microprocessados"
+    .\firmware\compilar.ps1 -Porta COM5
+    ```
+    Esperado no fim: `Hard resetting via RTS pin...`
+    - **Travou em `Connecting.....`:** segure o botão **BOOT** da placa até aparecer `Writing at ...`, depois solte.
+    - **`could not open port` / `Access denied`:** outro programa está com a porta (Monitor Serial aberto?). Feche e grave de novo.
+
+### C5. Monitor Serial (~2 min)
+
+12. [ ] Abra a **Arduino IDE** → *Tools* → *Port* → a sua COM → ícone da lupa (**Serial Monitor**), no canto superior direito.
+13. [ ] Na barra do Monitor: **115200 baud** e fim de linha **"New Line"** (ou "Both NL & CR"). *Com "No Line Ending" os comandos são ignorados.*
+14. [ ] Com a placa **parada e deitada**, aperte o botão **EN** (reset) para ver a partida desde o começo. Siga a tabela D.
+
+> **Uma porta, um programa:** para **gravar** (passo 11) ou **capturar CSV** (seção E), feche antes o Monitor Serial.
+
+---
 
 ## D. Testes (registrar o que aparecer)
 
-| # | Teste | Esperado | Obtido | OK |
-|---|---|---|---|---|
-| L-01 | Partida | `WHO_AM_I = 0x68`; `[calib] offsets ...` (placa parada e deitada) | | [ ] |
-| L-02 | Rede | `[wifi] conectado, IP ...`; `[mqtt] conectado` | | [ ] |
-| L-03 | Broker (janela 1) | `New client connected ... u'esp32'` | | [ ] |
-| L-04 | Painel | "Placa ONLINE"; gráfico se mexendo ao inclinar a placa | | [ ] |
-| L-05 | Batida forte na bancada / na placa | LED vermelho + buzzer; painel vermelho; Telegram | | [ ] |
-| L-06 | Histerese | uma sacudida contínua gera **um** alarme, não vários | | [ ] |
-| L-07 | Limiar pelo slider (ex.: 4,0) | `[alarme] limiar 4.00 g aplicado`; "✔ placa aplicou"; batida média já não dispara | | [ ] |
-| L-08 | Queda de rede: desligar o hotspot e bater | LED e buzzer **funcionam**; depois de ~22 s o painel mostra OFFLINE (LWT) | | [ ] |
-| L-09 | Volta da rede | reconecta sozinha; o alarme ocorrido sem rede aparece no histórico e no Telegram | | [ ] |
-| L-10 | Comando `estado` | `perdidas=0 erros_i2c=0` | | [ ] |
+| # | Teste | Como fazer | Esperado | Obtido | OK |
+|---|---|---|---|---|---|
+| L-01 | Partida | reset (EN) com a placa parada e deitada | `[mpu] WHO_AM_I = 0x68`; `[calib] offsets ...` | | [ ] |
+| L-02 | Rede | esperar ~10 s | `[wifi] conectado, IP 192.168.155.x`; `[mqtt] conectado; status=online` | | [ ] |
+| L-03 | Broker | olhar a Janela 1 | `New client connected from 192.168.155.x ... u'esp32'` | | [ ] |
+| L-04 | Painel | inclinar a placa devagar | "Placa ONLINE"; gráfico se mexendo | | [ ] |
+| L-05 | Alarme | batida forte na bancada / na placa | LED vermelho + buzzer (se montados); painel vermelho; linha no histórico; Telegram no celular | | [ ] |
+| L-06 | Histerese | sacudir a placa sem parar por ~3 s | **um** alarme, não vários | | [ ] |
+| L-07 | Limiar | slider do painel em 4,0 | `[alarme] limiar 4.00 g aplicado`; "✔ placa aplicou"; batida média já não dispara. **Volte para 2,5** depois | | [ ] |
+| L-08 | Queda de rede | desligar o ponto de acesso do celular e bater | LED e buzzer **funcionam**; depois de ~22 s o painel mostra OFFLINE (LWT) | | [ ] |
+| L-09 | Volta da rede | religar o ponto de acesso (o notebook também caiu: confira que ele reconectou ao `FOGUETE2.0`) | reconecta sozinha; o alarme ocorrido sem rede aparece no histórico e no Telegram | | [ ] |
+| L-10 | Diagnóstico | digitar `estado` + Enter no Monitor | `perdidas=0 erros_i2c=0` e `wifi=ok mqtt=ok relogio=NTP` | | [ ] |
+
+**Se algo der errado:**
+
+| Sintoma no Serial | Causa provável | O que fazer |
+|---|---|---|
+| `[mpu] MPU6050 nao responde` repetindo (LED piscando); ou `erros_i2c` subindo | SDA/SCL trocados ou soltos; VCC sem tensão; GND não comum | conferir D21/D22, 3V3 e GND; apertar os jumpers; EN |
+| `WHO_AM_I = 0x..  (compativel, nao e o MPU6050 original)` | módulo clone (ex.: MPU6500) | **ok**, funciona; anote o valor para o relatório |
+| `could not open port` ao gravar/capturar | Monitor Serial aberto | fechar o Monitor e repetir |
+| `[calib] placa mexendo` / `nao esta deitada` | a placa mexeu durante a partida | deitar a placa, não tocar e apertar EN |
+| `[wifi] sem conexao` repetindo | hotspot desligado, em 5 GHz ou senha errada | conferir o celular; se o hotspot mudou: refazer o `wifi.json`, rodar `.\broker_local\gerar_config.ps1` e gravar |
+| `[mqtt] falhou, estado = -2` repetindo, com o Wi-Fi ok | a placa não alcança o broker (broker parado, IP mudou, firewall) | Janela 1 aberta? O IP em `[mqtt] conectando a ...` é o do passo 4? Senão: passo 4 de novo e gravar. Persistindo → **seção F** |
+| `[mqtt] falhou, estado = 5` | usuário/senha não aceitos | `.\broker_local\gerar_config.ps1` e gravar de novo |
+| `relogio=millis` no `estado` | celular sem dados móveis (sem NTP) | ligar os dados móveis |
+
+---
 
 ## E. Coleta de dados reais (para calibrar, ~10 min)
 
-Feche o Monitor Serial antes: a porta só aceita um programa por vez. Para cada linha abaixo:
+**Feche o Monitor Serial antes.** Na Janela 3, uma vez para cada linha da tabela (troque `COM5`, `--segundos` e `--rotulo`):
 ```
-D:\iot\ferramentas\venv\Scripts\python.exe "D:\Projeto sistemas microprocessados\testes\lab\capturar_csv.py" --porta COMx --segundos S --rotulo R
+D:\iot\ferramentas\venv\Scripts\python.exe "D:\Projeto sistemas microprocessados\testes\lab\capturar_csv.py" --porta COM5 --segundos 120 --rotulo repouso
 ```
 
-| Rótulo (R) | Segundos (S) | O que fazer durante a captura | Feito |
+| Rótulo (`--rotulo`) | Segundos (`--segundos`) | O que fazer durante a captura | Feito |
 |---|---|---|---|
 | `repouso` | 120 | nada: placa parada na bancada (mede o ruído) | [ ] |
 | `leve` | 30 | ~5 batidas leves com o dedo na bancada, com uns 5 s entre elas | [ ] |
@@ -96,25 +173,36 @@ D:\iot\ferramentas\venv\Scripts\python.exe "D:\Projeto sistemas microprocessados
 | `mexer` | 30 | pegar a placa, andar, inclinar: **não** deveria disparar | [ ] |
 | `vibracao` | 30 | vibração contínua (ex.: bater de leve sem parar) | [ ] |
 
-Os arquivos ficam em `docs\dados\lab_<data>_<rotulo>.csv`. No fim de cada captura aparece o resumo (média, ruído, pico e alarmes): anote aqui.
+Os arquivos ficam em `docs\dados\lab_<data>_<rotulo>.csv`. No fim de cada captura aparece o resumo (média, ruído, pico e alarmes): anote aqui ou tire foto da tela.
+
+---
 
 ## F. Plano B: se a placa não conseguir chegar ao broker do notebook
 
-Sintoma: `[mqtt] falhou, estado = -2` repetindo, com o Wi-Fi conectado.
+Sintoma: `[mqtt] falhou, estado = -2` repetindo, com `[wifi] conectado`.
 
-1. **Tente de novo o Kaspersky:** confira o tipo da rede e a regra do `mosquitto.exe` (seção A).
-2. **Broker público, sem TLS:**
+1. **Confira o básico:** Janela 1 aberta com o broker; o IP em `[mqtt] conectando a ...` é o mesmo da primeira linha do `preparar_rede.ps1`; Kaspersky → Firewall → Redes: `FOGUETE2.0` ainda **Confiável**.
+2. **Broker público, sem TLS** (feche o Monitor Serial antes de gravar):
    ```
-   & "D:\Projeto sistemas microprocessados\broker_local\gerar_config.ps1" -Publico
-   & "D:\Projeto sistemas microprocessados\firmware\compilar.ps1" -Porta COMx
+   cd "D:\Projeto sistemas microprocessados"
+   .\broker_local\gerar_config.ps1 -Publico
+   .\firmware\compilar.ps1 -Porta COM5
    ```
    - A placa sai do hotspot para a internet, e a conexão é de saída: o firewall não barra.
    - Acompanhe pelo **MQTT Explorer** em `broker.hivemq.com:1883`, assinando só `ufabc-db33092c/#`.
-   - Alarme local, histerese e coleta de dados funcionam igual.
+   - Alarme local, histerese e coleta de dados (seção E) funcionam igual.
    - O painel do Node-RED e o Telegram ficam fora (eles usam o broker com TLS).
-3. Depois do lab, volte para o modo normal: `broker_local\gerar_config.ps1`.
+3. Depois do lab, volte para o modo normal: `.\broker_local\gerar_config.ps1` (sem `-Publico`).
+
+---
 
 ## G. Aproveitar o professor
 
-- [ ] Pedir as **credenciais da turma** (host, porta, usuário/senha, `ca.crt`, ramo de tópicos). O perfil `turma` já está previsto (`broker_local\perfil.exemplo.json`).
-- [ ] Perguntar: Dashboard 2.0 serve? Telegram serve como notificação? Prazo e formato do relatório?
+- [ ] Perguntar: **Dashboard 2.0** (`/dashboard`) serve? **Telegram** serve como notificação, ou precisa de e-mail? **Prazo e formato do relatório**?
+- [ ] Credenciais da turma: *a decisão de 21/11 é seguir com o broker próprio*. Só anote se o professor oferecer (host, porta, usuário, `ca.crt`, ramo de tópicos).
+
+## H. Ao terminar
+
+- [ ] `Ctrl+C` nas Janelas 1 e 2 (broker e Node-RED).
+- [ ] Anotar no diário o que funcionou e o que não funcionou (com as fotos/resumos da seção E).
+- [ ] Os CSVs em `docs\dados\` entram no próximo commit.

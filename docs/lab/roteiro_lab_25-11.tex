@@ -18,7 +18,7 @@
 \begin{enumerate}[leftmargin=*]
   \item \textbf{Placa real funcionando}: impacto $\to$ LED/buzzer $\to$ painel $\to$ Telegram.
   \item \textbf{Coletar dados reais} (6 capturas) para calibrar a detecção depois.
-  \item \textbf{Credenciais da turma} com o professor.
+  \item \textbf{Respostas do professor} (painel, notificação, relatório).
 \end{enumerate}
 Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 4) e garanta os itens 1
 (sem painel) e 2. Não gaste o lab inteiro numa coisa só.
@@ -37,25 +37,30 @@ Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 4) e ga
 0:20--0:30 & 3. Gravar a placa & Serial mostra \cmd{[mqtt] conectado} \\
 0:30--0:55 & 4. Testes L-01 a L-10 & tabela da seção 5 preenchida \\
 0:55--1:25 & 5. Coleta de dados & 6 arquivos \cmd{lab\_*.csv} gravados \\
-1:25--1:40 & 6. Professor & credenciais / respostas anotadas (pode ser durante as capturas) \\
+1:25--1:40 & 6. Professor & respostas anotadas (pode ser durante as capturas) \\
 1:40--1:50 & folga / plano B & --- \\
 1:50--2:00 & 7. Fechar & commit; desmontar; bancada arrumada \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\begin{projeto}[Antes de sair de casa (ensaio de terça, seção A do ROTEIRO\_LAB\_25-11.md)]
-\chk hotspot do celular em \textbf{2,4 GHz} \quad
-\chk \cmd{wifi.json} com o hotspot \quad
-\chk rede do hotspot como \emph{Privada} e liberada no \textbf{Kaspersky} \quad
-\chk teste do celular em \cmd{https://IP:8883} \quad
-\chk notebook e celular carregados \quad
-\chk \textbf{cabo USB de dados}
+\begin{projeto}[Ensaio em casa: FEITO em 22/11]
+Hotspot \cmd{FOGUETE2.0} (2,4 GHz, canal 11, WPA2) $\cdot$ \cmd{wifi.json} criado $\cdot$ rede \emph{Privada} $\cdot$
+Kaspersky: rede \textbf{Confiável} + \cmd{mosquitto.exe} liberado $\cdot$ celular alcançou a porta 8883 $\cdot$
+IP do notebook no hotspot: \textbf{192.168.155.62} $\cdot$ firmware compilado com esse IP.\par\medskip
+\textbf{Na quarta, antes de sair:} \chk notebook e celular carregados \quad \chk \textbf{cabo USB de dados} \quad
+\chk carregador do notebook\par\smallskip
+\textbf{Na bancada, antes de tudo:} \chk \textbf{dados móveis do celular LIGADOS} (Telegram e relógio NTP) \quad
+\chk ponto de acesso \cmd{FOGUETE2.0} ligado \quad \chk notebook conectado a ele
 \end{projeto}
 
 \newpage
 % =====================================================================
 \section{Montar o circuito (0:00--0:10)}
+
+\chk \textbf{Confira a placa:} módulo metálico escrito \textbf{ESP32-WROOM-32}, um só USB. Se for
+\textbf{ESP32-S3} ou \textbf{C3}, \textbf{pare}: o firmware é para o WROOM-32 (a S3 nem tem GPIO 22).
+Faça a coleta com a placa de um colega ou peça ajuda para adaptar. O mínimo é \textbf{só o GY-521} (4 fios).
 
 \begin{center}
 \renewcommand{\arraystretch}{1.25}
@@ -87,14 +92,20 @@ cd "D:\textbackslash Projeto sistemas microprocessados"
 \begin{cmdbox}
 .\textbackslash broker\_local\textbackslash preparar\_rede.ps1
 \end{cmdbox}
-Anote o IP mostrado: \underline{\hspace{4cm}}. Se aparecer ``Falta (\ldots ADMINISTRADOR)'',
-a rede não ficou Privada: rode o comando mostrado num PowerShell de administrador.
+Primeira linha: \cmd{Rede: FOGUETE2.0 \ldots\ | IP do notebook: \ldots\ | tipo: Private}.
+IP do ensaio: \textbf{192.168.155.62}. Hoje: \underline{\hspace{3.5cm}}. \textbf{Se mudou, tudo bem}: o script já
+refez o certificado e o \cmd{config.h}; a gravação (3.2) leva o IP novo para a placa.
+Se aparecer \cmd{tipo: Public}, rode num PowerShell \textbf{de administrador}:
+\cmd{Set-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -NetworkCategory Private}.
+O aviso ``Firewall do Windows INATIVO \ldots\ Kaspersky'' e a sugestão \cmd{New-NetFirewallRule} são
+\textbf{normais} (o Kaspersky já foi liberado no ensaio).
 \end{passo}
 
 \begin{passo}{2.2 Broker (janela 1)}{deixe aberta}
 \begin{cmdbox}
 .\textbackslash broker\_local\textbackslash iniciar\_broker\_local.ps1
 \end{cmdbox}
+Esperado: \cmd{Opening ipv4 listen socket on port 8883}. Se o Kaspersky perguntar sobre o \cmd{mosquitto.exe}: \textbf{Permitir}.
 \end{passo}
 
 \begin{passo}{2.3 Node-RED (janela 2)}{deixe aberta}
@@ -120,12 +131,14 @@ Porta da placa (linha com \cmd{<- provavelmente a placa}): \textbf{COM}\underlin
 \begin{cmdbox}
 .\textbackslash firmware\textbackslash compilar.ps1 -Porta COM5
 \end{cmdbox}
-(troque \cmd{COM5} pela sua). Se parar em \cmd{Connecting....\_\_\_\_}: \textbf{segure o botão BOOT}
-da placa até começar a gravar.
+(troque \cmd{COM5} pela sua). Esperado no fim: \cmd{Hard resetting via RTS pin}. Se parar em
+\cmd{Connecting....\_\_\_\_}: \textbf{segure o botão BOOT} da placa até começar a gravar.
+\cmd{could not open port}: feche o Monitor Serial e repita.
 \end{passo}
 
 \begin{passo}{3.3 Monitor Serial}{115200 baud}
-Arduino IDE $\to$ \emph{Tools $\to$ Port} = COMx $\to$ \emph{Serial Monitor} a \textbf{115200}.
+Arduino IDE $\to$ \emph{Tools $\to$ Port} = COMx $\to$ \emph{Serial Monitor} (lupa) a \textbf{115200} e
+fim de linha \textbf{``New Line''} (com ``No Line Ending'' os comandos \cmd{estado}/\cmd{limiar} são ignorados).
 Aperte o botão \textbf{EN} da placa para ver a partida do começo. Esperado, em ordem:
 \cmd{WHO\_AM\_I = 0x68} $\to$ \cmd{[calib] offsets} $\to$ \cmd{[wifi] conectado} $\to$ \cmd{[mqtt] conectado}.
 \end{passo}
@@ -194,11 +207,13 @@ D:\textbackslash iot\textbackslash ferramentas\textbackslash venv\textbackslash 
 Nenhuma porta COM & trocar o cabo (de dados); outra porta USB; esperar 1--2 min o driver (CP210x/CH340) \\
 Gravação para em \cmd{Connecting...} & segurar \textbf{BOOT} até começar \\
 \cmd{MPU6050 nao responde} & SDA 21 / SCL 22 trocados? VCC no 3V3? GND comum? \\
+\cmd{(compativel, nao e o MPU6050 original)} & clone (ex.: MPU6500): \textbf{ok}, funciona; anote o \cmd{WHO\_AM\_I} \\
+\cmd{could not open port} & Monitor Serial aberto: feche e repita \\
 \cmd{[wifi]} nunca conecta & hotspot em 5 GHz? senha do \cmd{wifi.json}? celular longe? \\
 \cmd{[mqtt] falhou, estado = -2} & firewall (Kaspersky) ou IP mudou: rodar \cmd{preparar\_rede.ps1} de novo, reiniciar o broker e \textbf{regravar} a placa. Persistiu $>$10 min: \textbf{plano B} \\
 \cmd{estado = 5} (não autorizado) & \cmd{config.h} antigo: \cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1} e regravar \\
 Painel sem dados, Serial OK & broker da janela 1 está aberto? Node-RED mostra \cmd{Connected}? \\
-Telegram não chega & o hotspot tem internet (dados móveis)? \\
+Telegram não chega / \cmd{relogio=millis} & o hotspot tem internet (dados móveis ligados)? \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -217,8 +232,8 @@ histerese e coleta de dados funcionam igual; painel e Telegram ficam fora.
 % =====================================================================
 \section{Professor (pode ser durante as capturas)}
 
-\chk credenciais da turma: host, porta, usuário/senha, \cmd{ca.crt}, \textbf{ramo de tópicos} permitido\\
-\chk Dashboard 2.0 serve? \quad \chk Telegram serve como notificação? \quad \chk prazo/formato do relatório
+\chk Dashboard 2.0 serve? \quad \chk Telegram serve como notificação? \quad \chk prazo/formato do relatório\\
+Credenciais da turma: a decisão de 21/11 é seguir com o broker próprio; só anote se o professor oferecer.
 
 % =====================================================================
 \section{Fechar (1:50--2:00)}

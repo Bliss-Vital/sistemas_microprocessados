@@ -66,6 +66,9 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 | 2 | 21/11 | Serviço `mosquitto` com tipo de início alterado de Automático para **Manual** | removido junto com a desinstalação (item B1) |
 | — | 21/11 | *(dentro do D:)* `node-red\dados\settings.js`: `credentialSecret: false` (o arquivo de credenciais só tem referências `${...}`) e `contextStorage` com `arquivo` (histórico em `node-red\dados\context\`). Cópia anterior em `D:\iot\ferramentas\backup-config\node-red-settings.js.antes-fase2` | some junto com a pasta `D:\iot\ferramentas` |
 | 3 | 21/11 | Arquivo `C:\Users\lucas\mosquitto_lab.conf` (2 linhas, criado no teste P1-21 do manual §13.2) | `Remove-Item "$HOME\mosquitto_lab.conf"` |
+| 4 | 22/11 | Perfil da rede do hotspot **`FOGUETE2.0 2`** mudado de Public para **Private** (ensaio do lab 25/11) | `Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public` (admin, conectado ao hotspot) |
+| 5 | 22/11 | **Kaspersky → Firewall → Redes:** rede `FOGUETE2.0` marcada como **Confiável** | Kaspersky → Configurações → Proteção → Firewall → Redes → `FOGUETE2.0` → voltar para *Rede pública* |
+| 6 | 22/11 | **Kaspersky → Firewall → Regras de aplicativos:** `D:\iot\ferramentas\mosquitto\mosquitto.exe` liberado para conexões (aplicativos permitidos) | Kaspersky → Firewall → Regras de aplicativos → `mosquitto.exe` → remover a regra (ou some ao desinstalar o Mosquitto, item B1) |
 
 <!-- Exemplos esperados nas próximas fases:
 | 1 | | Regra de firewall "Mosquitto 1883 (aula)" | Remove-NetFirewallRule -DisplayName "Mosquitto 1883 (aula)"  (admin) |
