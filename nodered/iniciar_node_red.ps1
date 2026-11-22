@@ -48,7 +48,7 @@ if (Test-Path $tg) {
 }
 
 # ---- arquivo de credenciais: so referencias, nenhuma senha -----------
-$refs = '{"broker_mqtt":{"user":"${MQTT_USUARIO}","password":"${MQTT_SENHA}"}}'
+$refs = '{"broker_mqtt":{"user":"${MQTT_USUARIO}","password":"${MQTT_SENHA}"},"bot_telegram":{"token":"${TELEGRAM_TOKEN}"}}'
 [IO.File]::WriteAllText($cred, $refs, (New-Object Text.UTF8Encoding($false)))
 
 if (-not (Get-NetTCPConnection -LocalPort ([int]$p.porta) -State Listen -ErrorAction SilentlyContinue) -and $p.host -eq "127.0.0.1") {

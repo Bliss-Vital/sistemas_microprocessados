@@ -18,3 +18,18 @@
 | P-07 | Vibração em cima do limiar (`v`) | um único alarme, que fica ligado (histerese) | confirmado na tela | [x] |
 
 P-03 a P-07: conferidos visualmente pelo usuário em 21/11, sem prints.
+
+## Telegram
+
+**Configuração:**
+- bot `@alarme_ufabc_bot`, criado no BotFather;
+- token e `chat_id` em `D:\iot\segredos\telegram.json`, preenchido por `nodered\configurar_telegram.ps1`, que não mostra o token na tela;
+- no Node-RED, os dois entram por `${TELEGRAM_TOKEN}` e `env.get("TELEGRAM_CHAT")`.
+
+| # | Teste | Esperado | Obtido (21/11) | OK |
+|---|---|---|---|---|
+| TG-01 | Token e `chat_id` (`configurar_telegram.ps1`) | token válido; `chat_id` descoberto; mensagem de teste | `Token OK: bot @alarme_ufabc_bot` · `chat_id encontrado` (1ª tentativa: 0 mensagens no `getUpdates`; deu certo depois de uma mensagem nova ao bot) · `Mensagem de teste enviada` → chegou no Telegram | [x] |
+| TG-02 | Impacto no simulador → Node-RED → Telegram | "⚠️ Impacto detectado: …" | simulador `IMPACTO! \|a\| = 4.28 g` → chegou "⚠️ Impacto detectado: 4,28 g às 21:26…" | [x] |
+| TG-03 | Simulador sai → aviso de placa offline | "📴 Placa OFFLINE" | chegou | [x] |
+| TG-04 | Limite de 1 aviso de impacto a cada 30 s | 2º impacto em menos de 30 s não gera aviso; o aviso seguinte cita "(+1 impacto(s)…)" | *a testar:* `i` no simulador, esperar ~10 s (fim do alarme + espera), `i` de novo; depois de 30 s, `i` mais uma vez | [ ] |
+| TG-05 | Fluxo sem segredos | nenhuma senha ou token no `fluxo_alarme.json` | só `"sockspassword": ""` (campo vazio de proxy); `fluxo_alarme_cred.json` só com `${...}` e ignorado pelo git | [x] |

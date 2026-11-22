@@ -764,20 +764,64 @@
         "valueType": "msg"
     },
     {
+        "id": "bot_telegram",
+        "type": "telegram bot",
+        "botname": "alarme_ufabc_bot",
+        "usernames": "",
+        "chatids": "",
+        "baseapiurl": "",
+        "testenvironment": false,
+        "updatemode": "none",
+        "addressfamily": "4",
+        "pollinterval": "300",
+        "usesocks": false,
+        "sockshost": "",
+        "socksprotocol": "socks5",
+        "socksport": "6667",
+        "socksusername": "anonymous",
+        "sockspassword": "",
+        "bothost": "",
+        "botpath": "",
+        "localbotport": "8443",
+        "publicbotport": "8443",
+        "privatekey": "",
+        "certificate": "",
+        "useselfsignedcertificate": false,
+        "sslterminated": false,
+        "verboselogging": false
+    },
+    {
         "id": "link_telegram",
-        "type": "debug",
+        "type": "function",
         "z": "aba_alarme",
         "x": 880,
         "y": 260,
-        "wires": [],
-        "name": "→ Telegram (parte 2)",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": true,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "payload",
-        "statusType": "auto"
+        "wires": [
+            [
+                "tg_envia"
+            ]
+        ],
+        "name": "Telegram (limite 30 s)",
+        "func": "// Recebe um texto (alarme ou online/offline) e monta a mensagem do Telegram.\n// Limite: no maximo 1 aviso de IMPACTO a cada 30 s. Os impactos suprimidos\n// sao contados e citados no proximo aviso (nao somem em silencio).\n// Avisos de placa online/offline passam sempre.\nconst chat = env.get(\"TELEGRAM_CHAT\");\nif (!chat || chat === \"0\") {\n    node.status({fill: \"red\", shape: \"ring\", text: \"sem chat_id (telegram.json)\"});\n    return null;\n}\nconst texto = String(msg.payload);\nconst ehImpacto = texto.indexOf(\"Impacto\") >= 0;\nlet saida = texto;\nif (ehImpacto) {\n    const agora = Date.now();\n    const ultimo = context.get(\"ultimoEnvio\") || 0;\n    if (agora - ultimo < 30000) {\n        const n = (context.get(\"suprimidos\") || 0) + 1;\n        context.set(\"suprimidos\", n);\n        node.status({fill: \"yellow\", shape: \"ring\", text: n + \" suprimido(s) (limite 30 s)\"});\n        return null;\n    }\n    const sup = context.get(\"suprimidos\") || 0;\n    if (sup > 0) saida += \"\\n(+\" + sup + \" impacto(s) nos últimos 30 s sem aviso)\";\n    context.set(\"suprimidos\", 0);\n    context.set(\"ultimoEnvio\", agora);\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"enviado \" + new Date().toLocaleTimeString(\"pt-BR\")});\nreturn {payload: {chatId: Number(chat), type: \"message\", content: saida}};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": []
+    },
+    {
+        "id": "tg_envia",
+        "type": "telegram sender",
+        "z": "aba_alarme",
+        "x": 1100,
+        "y": 260,
+        "wires": [
+            []
+        ],
+        "name": "envia ao Telegram",
+        "bot": "bot_telegram",
+        "haserroroutput": false,
+        "outputs": 1
     }
 ]

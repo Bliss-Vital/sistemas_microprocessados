@@ -356,11 +356,50 @@ fluxo("ui_ack", "ui-text", 640, 560, [], group="g_limiar", name="confirmação d
       fontSize=16, color="#717171", wrapText=True, className="", value="payload", valueType="msg")
 
 # =====================================================================
-# 5. Telegram (Fase 2, parte 2): por enquanto so um ponto de ligacao
+# 5. Telegram: token e chat_id por variavel de ambiente
+#    (D:\iot\segredos\telegram.json -> iniciar_node_red.ps1)
 # =====================================================================
-fluxo("link_telegram", "debug", 880, 260, [], name="→ Telegram (parte 2)", active=True,
-      tosidebar=True, console=False, tostatus=True, complete="payload", targetType="msg",
-      statusVal="payload", statusType="auto")
+no("bot_telegram", "telegram bot", botname="alarme_ufabc_bot", usernames="", chatids="",
+   baseapiurl="", testenvironment=False, updatemode="none", addressfamily="4",
+   pollinterval="300", usesocks=False, sockshost="", socksprotocol="socks5", socksport="6667",
+   socksusername="anonymous", sockspassword="", bothost="", botpath="", localbotport="8443",
+   publicbotport="8443", privatekey="", certificate="", useselfsignedcertificate=False,
+   sslterminated=False, verboselogging=False)
+
+FN_TELEGRAM = r"""
+// Recebe um texto (alarme ou online/offline) e monta a mensagem do Telegram.
+// Limite: no maximo 1 aviso de IMPACTO a cada 30 s. Os impactos suprimidos
+// sao contados e citados no proximo aviso (nao somem em silencio).
+// Avisos de placa online/offline passam sempre.
+const chat = env.get("TELEGRAM_CHAT");
+if (!chat || chat === "0") {
+    node.status({fill: "red", shape: "ring", text: "sem chat_id (telegram.json)"});
+    return null;
+}
+const texto = String(msg.payload);
+const ehImpacto = texto.indexOf("Impacto") >= 0;
+let saida = texto;
+if (ehImpacto) {
+    const agora = Date.now();
+    const ultimo = context.get("ultimoEnvio") || 0;
+    if (agora - ultimo < 30000) {
+        const n = (context.get("suprimidos") || 0) + 1;
+        context.set("suprimidos", n);
+        node.status({fill: "yellow", shape: "ring", text: n + " suprimido(s) (limite 30 s)"});
+        return null;
+    }
+    const sup = context.get("suprimidos") || 0;
+    if (sup > 0) saida += "\n(+" + sup + " impacto(s) nos últimos 30 s sem aviso)";
+    context.set("suprimidos", 0);
+    context.set("ultimoEnvio", agora);
+}
+node.status({fill: "green", shape: "dot", text: "enviado " + new Date().toLocaleTimeString("pt-BR")});
+return {payload: {chatId: Number(chat), type: "message", content: saida}};
+"""
+fluxo("link_telegram", "function", 880, 260, [["tg_envia"]], name="Telegram (limite 30 s)",
+      func=FN_TELEGRAM.strip(), outputs=1, timeout=0, noerr=0, initialize="", finalize="", libs=[])
+fluxo("tg_envia", "telegram sender", 1100, 260, [[]], name="envia ao Telegram", bot="bot_telegram",
+      haserroroutput=False, outputs=1)
 
 saida = Path(__file__).resolve().parent / "fluxo_alarme.json"
 saida.write_text(json.dumps(nos, ensure_ascii=False, indent=4), encoding="utf-8")
