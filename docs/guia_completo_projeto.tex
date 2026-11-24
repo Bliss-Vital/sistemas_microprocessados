@@ -1,0 +1,682 @@
+% =====================================================================
+% guia_completo_projeto.tex - como refazer o projeto inteiro, do zero ao
+% ponto atual. DOCUMENTO VIVO: ao concluir uma fase, atualizar:
+%   1. a tabela "Onde o projeto esta" (secao 1)
+%   2. a etapa correspondente (parte II)
+%   3. o "Historico deste documento" (ultima secao) e \versao abaixo
+% Compilar:  docs\estudo\compilar_pdfs.ps1 ".." "guia_completo_projeto"
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\newcommand{\versao}{1.0 (24/11/2026)}
+\newcommand{\cabecalho}{Guia completo do projeto --- versão \versao}
+\input{estudo/estilo}
+\usepackage{textcomp}
+\usepackage{needspace}
+\usepackage{tocloft}
+\setlength{\cftbeforesecskip}{4pt}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\geometry{margin=1.9cm}
+
+\lstdefinestyle{ps}{basicstyle=\ttfamily\small\color{white},backgroundcolor=\color{black!85},
+  frame=single,rulecolor=\color{black!85},numbers=none,xleftmargin=4pt,framexleftmargin=2pt,
+  language={},upquote=true,breaklines=true,columns=fullflexible,keepspaces=true,
+  postbreak={},aboveskip=5pt,belowskip=5pt}
+\lstdefinestyle{saida}{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{verdeclaro},
+  frame=single,rulecolor=\color{verde!50},numbers=none,xleftmargin=4pt,framexleftmargin=2pt,
+  language={},breaklines=true,columns=fullflexible,keepspaces=true,postbreak={},aboveskip=5pt,belowskip=5pt}
+\lstnewenvironment{ps}{\lstset{style=ps}}{}
+\lstnewenvironment{saida}{\lstset{style=saida}}{}
+
+\newtcolorbox{cuidado}[1][Cuidado]{enhanced,breakable,colback=red!5,colframe=vermelho,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+\newtcolorbox{leia}[1][Para entender o que você acabou de fazer]{enhanced,breakable,colback=white,colframe=roxo,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+\newcommand{\pronto}[1]{\par\smallskip{\color{verde}\bfseries\ding{51} Pronto quando:} #1\par}
+\newcommand{\feito}{{\color{verde}\ding{51} feito}}
+\newcommand{\falta}{{\color{laranja}\ding{111} a fazer}}
+% link para outro PDF do projeto (relativo a docs/): \pdfdoc{pasta/arquivo}{texto}
+\newcommand{\pdfdoc}[2]{\href{#1.pdf}{\color{azul}\underline{#2}}}
+
+\newcounter{etapa}
+\newcommand{\etapa}[2]{\refstepcounter{etapa}\par\needspace{11\baselineskip}\bigskip\section*{Etapa \theetapa. #1}%
+  \addcontentsline{toc}{subsection}{Etapa \theetapa. #1}{\color{cinza}\small #2}\par}
+\newcommand{\parte}[1]{\clearpage\section*{\LARGE #1}\addcontentsline{toc}{section}{#1}}
+
+\begin{document}
+\capa{Alarme de impacto IoT}{Guia completo: como refazer o projeto, do zero até aqui}%
+{Sistemas Microprocessados --- UFABC \quad$\cdot$\quad versão \versao\ \quad$\cdot$\quad documento em construção}
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[caixa,fill=laranjaclaro] (mpu) {\textbf{MPU6050}\\(GY-521)};
+  \node[caixa,fill=laranjaclaro,right=1.0cm of mpu] (esp) {\textbf{ESP32}\\DevKit V1};
+  \node[caixa,fill=cinzaclaro,right=2.0cm of esp] (br) {\textbf{Broker MQTT}\\Mosquitto};
+  \node[caixa,fill=azulclaro,right=2.0cm of br] (nr) {\textbf{Node-RED}\\painel};
+  \node[caixa,fill=verdeclaro,below=0.8cm of nr] (tg) {\textbf{Telegram}};
+  \node[caixa,fill=red!8,below=0.8cm of esp] (led) {\textbf{LED + buzzer}\\(funcionam sem rede)};
+  \draw[seta] (mpu) -- node[above]{I2C} (esp);
+  \draw[seta,<->,>=Stealth] (esp) -- node[above]{Wi-Fi} node[below]{TLS 8883} (br);
+  \draw[seta,<->,>=Stealth] (br) -- node[above]{MQTT} node[below]{TLS 8883} (nr);
+  \draw[seta] (nr) -- (tg);
+  \draw[seta] (esp) -- (led);
+\end{tikzpicture}
+\end{center}
+
+\textbf{O que o sistema faz.} O acelerômetro mede a aceleração 100 vezes por segundo. Quando um impacto passa do
+limiar, a placa acende o LED e toca o buzzer \emph{na hora, mesmo sem rede}, e publica o alarme por MQTT. O painel no
+Node-RED mostra o gráfico, o estado e o histórico, permite mudar o limiar e avisa pelo Telegram.
+
+\textbf{Para quem é este guia.} Para alguém que quer \textbf{refazer tudo} num PC com Windows. Ele dá a ordem, os
+comandos e o resultado esperado. O \emph{porquê} de cada coisa está nos PDFs de estudo, indicados em cada etapa.
+
+\begin{viu}[Como usar]
+\begin{itemize}[leftmargin=*]
+  \item Siga as etapas na ordem. Só avance quando o \textbf{``Pronto quando''} for verdade: é o método do projeto, uma
+        camada por vez, cada uma com uma prova.
+  \item \textbf{Não precisa de placa} até a etapa 11: antes disso, tudo roda no PC e no simulador Wokwi.
+  \item Blocos escuros são comandos do PowerShell; blocos verdes são a saída esperada.
+\end{itemize}
+\end{viu}
+
+% sumario numa pagina so dele: os numeros fecham em 2 passadas
+\clearpage
+\tableofcontents
+
+% #####################################################################
+\parte{Parte I --- Visão geral}
+\setcounter{section}{0}
+
+\section{Onde o projeto está}
+
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X l l}
+\toprule
+\textbf{Fase} & \textbf{Conteúdo} & \textbf{Etapas} & \textbf{Situação} \\
+\midrule
+0 & Ambiente, fundamentos de MQTT, broker próprio com TLS, login e ACL & 1--4 & \feito \\
+1 & Detecção testada no PC, firmware, Wokwi, simulador em Python & 5--8 & \feito \\
+2 & Painel Node-RED e Telegram; teste online com o Wokwi & 8--10 & \feito \\
+Lab 25/11 & Primeira gravação numa placa real e coleta de dados & 11 & \falta \\
+3 & Montagem própria e calibração com dados reais & 12 & \falta \\
+4 & Testes de robustez e vídeo & 12 & \falta \\
+5--7 & Checkpoint, demonstração, relatório e slides & 12 & \falta \\
+\bottomrule
+\end{tabularx}
+\end{center}
+O firmware \textbf{compila para a placa real, mas ainda não rodou em uma}: até esta versão, foi testado no Wokwi. O plano
+detalhado, com o diário, está em \cmd{PLANEJAMENTO.md}.
+
+\section{Mapa dos documentos}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{6.2cm} >{\raggedright\arraybackslash}X c}
+\toprule
+\textbf{PDF (a partir de \cmd{docs/})} & \textbf{Assunto} & \textbf{Etapa} \\
+\midrule
+\pdfdoc{estudo/Fase 0/conceitos_mqtt}{estudo/Fase 0/conceitos\_mqtt} & MQTT: broker, tópicos, curingas, retenção & 3 \\
+\pdfdoc{estudo/Fase 0/broker_seguro}{estudo/Fase 0/broker\_seguro} & rede, TLS, login, ACL, leitura de erros, perfis & 4 \\
+\midrule
+\pdfdoc{estudo/Fase 1/00_visao_geral}{estudo/Fase 1/00\_visao\_geral} & detecção, firmware, Wokwi e simulador & 5--8 \\
+\pdfdoc{estudo/Fase 1/12_deteccao_h}{estudo/Fase 1/12\_deteccao\_h} & a lógica que decide se houve impacto & 5 \\
+\pdfdoc{estudo/Fase 1/11_sketch_ino}{estudo/Fase 1/11\_sketch\_ino} & o programa principal, trecho a trecho & 6 \\
+\pdfdoc{estudo/Fase 1/13_mpu6050_h}{estudo/Fase 1/13\_mpu6050\_h} & o driver do acelerômetro & 6 \\
+\pdfdoc{estudo/Fase 1/14_config_h}{estudo/Fase 1/14\_config\_h} & configurações, perfis e segredos & 6 \\
+\pdfdoc{estudo/Fase 1/20_simulador_python}{estudo/Fase 1/20\_simulador\_python} & o simulador da placa & 7 \\
+\pdfdoc{estudo/Fase 1/10_wokwi_geral}{estudo/Fase 1/10\_wokwi\_geral} & os arquivos do Wokwi & 10 \\
+\pdfdoc{estudo/Fase 1/15_diagram_json}{estudo/Fase 1/15\_diagram\_json} & o circuito do Wokwi & 10 \\
+\midrule
+\pdfdoc{estudo/Fase 2/00_visao_geral}{estudo/Fase 2/00\_visao\_geral} & painel e Telegram & 8--9 \\
+\pdfdoc{estudo/Fase 2/10_fluxo_node_red}{estudo/Fase 2/10\_fluxo\_node\_red} & o fluxo, nó a nó & 8 \\
+\pdfdoc{estudo/Fase 2/30_scripts}{estudo/Fase 2/30\_scripts} & os scripts do Node-RED & 8 \\
+\pdfdoc{estudo/Fase 2/20_telegram}{estudo/Fase 2/20\_telegram} & o bot, o chat ID e o limite de avisos & 9 \\
+\midrule
+\pdfdoc{guia_teste_wokwi}{guia\_teste\_wokwi} & teste online completo, sem placa & 10 \\
+\pdfdoc{lab/roteiro_lab_25-11}{lab/roteiro\_lab\_25-11} & a placa real na bancada & 11 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Fora dos PDFs: \cmd{INSTALACOES.md} (tudo o que foi instalado e como remover) e os registros de testes em \cmd{testes/}.
+
+\section{O contrato de tópicos}
+É o acordo entre placa, painel e simulador. Trocar qualquer peça sem mudar o contrato não quebra as outras.
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{l l l l}
+\toprule
+\textbf{Tópico} & \textbf{Publica} & \textbf{Conteúdo} & \textbf{Retido} \\
+\midrule
+\cmd{sensor/eq01/accel/xyz} & placa & \cmd{ax, ay, az, mag, ts} em JSON, 10/s & não \\
+\cmd{sensor/eq01/alarme} & placa & \cmd{estado, mag, limiar, n, ts} em JSON & sim \\
+\cmd{sensor/eq01/status} & placa / broker & \cmd{online} / \cmd{offline} (LWT) & sim \\
+\cmd{sensor/eq01/threshold/ack} & placa & o limiar que ela \emph{aplicou} & sim \\
+\cmd{config/eq01/threshold} & painel & o limiar \emph{pedido} (1,2 a 8 g) & sim \\
+\bottomrule
+\end{tabular}
+\end{center}
+\cmd{eq01} é o nome da equipe (provisório). Para usar outro: \cmd{criar\_broker\_local.ps1 -SoAcl -Equipe NOME}.
+
+\section{O que você precisa}
+
+\textbf{Hardware} (só a partir da etapa 11): ESP32 DevKit V1 (módulo \textbf{WROOM-32}; a S3 e a C3 não servem sem
+adaptação), GY-521 (MPU6050), LED vermelho e resistor de 220 $\Omega$, buzzer ativo com transistor NPN, protoboard,
+jumpers e cabo USB \emph{de dados}. Opcionais: LED verde e botão.
+
+\textbf{Contas}: GitHub (o repositório é privado: peça acesso), Wokwi e Telegram, todas gratuitas.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Programa} & \textbf{Versão usada} & \textbf{Para quê} \\
+\midrule
+Windows + PowerShell & 11 + 7 & todos os scripts \\
+Git for Windows & 2.56 & o código; traz o OpenSSL dos certificados \\
+Node.js & 24.18 & Node-RED \\
+Python & 3.14 & simulador, testes e captura de dados \\
+Arduino IDE 2 + core \cmd{esp32} & core 3.3.10 & compilar e gravar a placa \\
+Mosquitto & 2.1.4 & broker MQTT \\
+MQTT Explorer & 0.3.5 & ver e publicar mensagens \\
+Node-RED & 5.0.10 & painel \\
+TeX Live \emph{(opcional)} & 2026 & recompilar estes PDFs \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{cuidado}[Os caminhos são fixos]
+Os scripts esperam os programas em \cmd{D:\textbackslash iot\textbackslash ferramentas} e os segredos em
+\cmd{D:\textbackslash iot\textbackslash segredos}. A pasta do projeto pode ficar em qualquer lugar. Sem um disco D:, crie um
+apelido (vale até reiniciar; \emph{não testado no projeto}): \cmd{subst D: C:\textbackslash disco\_d}. A outra saída é trocar
+\cmd{D:\textbackslash iot} nos scripts.
+\end{cuidado}
+
+% #####################################################################
+\parte{Parte II --- Passo a passo}
+
+\etapa{Baixar o projeto e criar as pastas}{Fase 0 $\cdot$ cerca de 10 min}
+
+\begin{ps}
+$pasta = "D:\Projeto sistemas microprocessados"
+git clone https://github.com/FOGUETE-1995/sistemas_microprocessados.git $pasta
+New-Item -ItemType Directory -Force D:\iot\ferramentas, D:\iot\segredos
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+\end{ps}
+A última linha permite rodar scripts \cmd{.ps1} locais. O que há em cada pasta:
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\cmd{firmware/alarme\_iot} & o programa da placa \\
+\cmd{broker\_local} & criar e iniciar o broker, trocar de perfil, gerar o \cmd{config.h} \\
+\cmd{simulador} & a placa falsa em Python \\
+\cmd{nodered} & o painel (fluxo e scripts) \\
+\cmd{wokwi} & o circuito simulado \\
+\cmd{testes} & testes automáticos e registros com evidências \\
+\cmd{docs} & este guia, os PDFs de estudo e os dados \\
+\cmd{D:\textbackslash iot\textbackslash segredos} & senhas e certificados: \textbf{fora do projeto e do git} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+O material do professor (manuais e exemplos) não está no repositório; ele só é necessário para o
+\cmd{testar\_perfil.ps1}, que tem substituto na etapa 4.
+
+\pronto{a pasta do projeto existe e tem \cmd{PLANEJAMENTO.md}.}
+
+% ---------------------------------------------------------------------
+\etapa{Instalar as ferramentas}{Fase 0 $\cdot$ cerca de 1 h $\cdot$ detalhes e remoção: \cmd{INSTALACOES.md}}
+
+\textbf{2.1 Mosquitto.} Baixe o instalador para Windows em \url{https://mosquitto.org/download}. Num PowerShell
+\textbf{de administrador}, na pasta do download (ajuste o nome do arquivo):
+\begin{ps}
+.\mosquitto-2.1.4-install-windows-x64.exe /S /D=D:\iot\ferramentas\mosquitto
+\end{ps}
+Quando terminar, deixe o serviço parado (o projeto sobe o broker por script):
+\begin{ps}
+Stop-Service mosquitto
+Set-Service mosquitto -StartupType Manual
+\end{ps}
+
+\textbf{2.2 MQTT Explorer.} Baixe a versão \emph{portable} em \url{https://mqtt-explorer.com}. Salve nesta pasta (crie-a):
+\cmd{D:\textbackslash iot\textbackslash ferramentas\textbackslash mqtt-explorer}.
+
+\textbf{2.3 Node-RED, painel e Telegram:}
+\begin{ps}
+New-Item -ItemType Directory -Force D:\iot\ferramentas\node-red\dados
+cd D:\iot\ferramentas\node-red
+npm install node-red@5.0.10
+cd dados
+npm install "@flowfuse/node-red-dashboard@1.37.0" node-red-contrib-telegrambot@19.0.5
+cd ..
+node node_modules\node-red\red.js --userDir dados
+\end{ps}
+Espere \cmd{Server now running} e pare com \textbf{Ctrl+C}: ele criou o \cmd{dados\textbackslash settings.js}. Nesse
+arquivo, deixe estas três opções assim (já existem comentadas):
+\begin{saida}
+uiHost: "127.0.0.1",
+credentialSecret: false,
+contextStorage: {
+    default: { module: "memory" },
+    arquivo: { module: "localfilesystem" }
+},
+\end{saida}
+\cmd{uiHost} fecha o editor para a rede. \cmd{credentialSecret: false} é seguro aqui porque o arquivo de credenciais só
+tem referências (\cmd{\$\{MQTT\_SENHA\}}). O \cmd{contextStorage} guarda o histórico em disco.
+
+\textbf{2.4 Python:}
+\begin{ps}
+python -m venv D:\iot\ferramentas\venv
+cd D:\iot\ferramentas\venv\Scripts
+.\python.exe -m pip install paho-mqtt==2.2.0 pyserial==3.5 ziglang==0.17.1
+\end{ps}
+O \cmd{ziglang} é o compilador C++ que testa a lógica da placa no PC.
+
+\textbf{2.5 Arduino IDE.} Em \emph{Boards Manager}, instale \textbf{esp32} (Espressif), versão 3.3.x. Em \emph{Library
+Manager}, instale \textbf{PubSubClient} 2.8 (Nick O'Leary).
+
+\pronto{estes comandos respondem sem erro:}
+\begin{ps}
+D:\iot\ferramentas\mosquitto\mosquitto.exe -h | Select-Object -First 1
+D:\iot\ferramentas\venv\Scripts\python.exe -c "import paho.mqtt, serial; print('ok')"
+Test-Path D:\iot\ferramentas\node-red\dados\settings.js
+\end{ps}
+
+% ---------------------------------------------------------------------
+\etapa{Primeiro contato com o MQTT}{Fase 0 $\cdot$ cerca de 1 h}
+
+Suba um broker de brincadeira, \emph{sem senha e só no seu PC}, numa janela que fica aberta:
+\begin{ps}
+D:\iot\ferramentas\mosquitto\mosquitto.exe -v
+\end{ps}
+Em mais duas janelas, uma recebe e a outra envia:
+\begin{ps}
+D:\iot\ferramentas\mosquitto\mosquitto_sub.exe -h 127.0.0.1 -t "teste/#" -v
+\end{ps}
+\begin{ps}
+D:\iot\ferramentas\mosquitto\mosquitto_pub.exe -h 127.0.0.1 -t teste/oi -m "Ola, MQTT!"
+\end{ps}
+\pronto{a janela que recebe mostra \cmd{teste/oi Ola, MQTT!}. Pare as três com Ctrl+C.}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 0/conceitos_mqtt}{conceitos\_mqtt}: broker, tópicos, curingas, retenção e as 7 questões do manual.
+O roteiro completo, com 26 testes, está em \cmd{testes/ambiente/REGISTRO\_TESTES.md}.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Broker seguro: TLS, login e ACL}{Fase 0 $\cdot$ cerca de 30 min}
+
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\broker_local\criar_broker_local.ps1
+\end{ps}
+O script cria, em \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash perfis\textbackslash local}: uma autoridade
+certificadora (CA) própria, o certificado do servidor, cinco usuários com senhas aleatórias, a ACL e o
+\cmd{mosquitto.conf}. Suba o broker (\textbf{janela 1}, fica aberta):
+\begin{ps}
+.\broker_local\iniciar_broker_local.ps1
+\end{ps}
+E, em outra janela, prove que ele aceita o que deve e recusa o que não deve:
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\testes\ambiente\testar_acl.ps1
+\end{ps}
+\pronto{\cmd{TODOS OS 12 CASOS PASSARAM}.}
+
+\begin{cuidado}[Duas lições que economizam horas]
+\textbf{1.} A ACL descarta \textbf{em silêncio}: quem publica onde não pode não recebe erro. Quando algo ``não chega'', olhe
+a janela do broker (\cmd{Denied PUBLISH}).
+\textbf{2.} Rodar o script de novo com \cmd{-Forcar} troca a CA e todas as senhas. Se só o IP mudou, use \cmd{-SoServidor}.
+\end{cuidado}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 0/broker_seguro}{broker\_seguro}: as três camadas, o que cada erro significa e como os
+\emph{perfis} permitem trocar de broker sem mexer no código.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{A lógica de detecção, testada no PC}{Fase 1 $\cdot$ cerca de 10 min (sem contar a leitura)}
+
+O arquivo \cmd{firmware/alarme\_iot/deteccao.h} é C++ puro: o \textbf{mesmo} arquivo roda no PC e na placa. Teste:
+\begin{ps}
+.\testes\deteccao\rodar_testes.ps1
+\end{ps}
+\begin{saida}
+TODOS PASSARAM: 22 de 22 verificacoes passaram
+\end{saida}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l l l}
+\toprule
+\textbf{Parâmetro} & \textbf{Valor inicial} & \textbf{Por quê} \\
+\midrule
+Limiar & 2,5 g & repouso é 1 g; mexer na placa fica abaixo de cerca de 2 g \\
+Histerese & 0,3 g & não liga e desliga perto do limiar \\
+Amostras para disparar & 3 (30 ms) & ignora picos isolados \\
+Alarme mínimo / espera & 3 s / 5 s & um impacto com quique gera um alarme só \\
+Filtro EMA & $\alpha = 0{,}5$ & corte em cerca de 11,5 Hz \\
+\bottomrule
+\end{tabular}
+\end{center}
+Esses valores são o \textbf{ponto de partida}; a calibração com dados reais é a etapa 12.
+
+\pronto{22 de 22.}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 1/00_visao_geral}{Fase 1, visão geral} e \pdfdoc{estudo/Fase 1/12_deteccao_h}{12\_deteccao\_h}.
+Resultados comentados: \cmd{testes/deteccao/RESULTADOS.md}.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Compilar o firmware}{Fase 1 $\cdot$ cerca de 15 min}
+
+\textbf{6.1 Wi-Fi da placa.} Crie \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash wifi.json} (rede de \textbf{2,4 GHz}; o
+ESP32 não usa 5 GHz):
+\begin{saida}
+{ "ssid": "NOME_DA_REDE", "senha": "SENHA_DA_REDE" }
+\end{saida}
+
+\textbf{6.2 Gerar o \cmd{config.h} e compilar:}
+\begin{ps}
+.\broker_local\gerar_config.ps1
+.\firmware\compilar.ps1
+\end{ps}
+O \cmd{compilar.ps1} usa o \cmd{arduino-cli} da Arduino IDE instalada \emph{para o usuário}. Se não achar, compile pela
+IDE: abra \cmd{firmware/alarme\_iot/alarme\_iot.ino}, placa \textbf{DOIT ESP32 DEVKIT V1}, botão \emph{Verify}.
+
+\pronto{compila sem erros; cerca de 81\% da flash e 14\% da RAM.}
+
+\begin{cuidado}[O config.h tem senhas]
+Ele é \textbf{gerado}, está fora do git e nunca deve ir para o Wokwi, para prints ou para o relatório.
+\end{cuidado}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 1/11_sketch_ino}{11\_sketch\_ino} (três tarefas FreeRTOS ligadas por filas),
+\pdfdoc{estudo/Fase 1/13_mpu6050_h}{13\_mpu6050\_h} e \pdfdoc{estudo/Fase 1/14_config_h}{14\_config\_h}.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Placa falsa em Python}{Fase 1 $\cdot$ cerca de 10 min}
+
+Com o broker da etapa 4 rodando (janela 1), em outra janela:
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\simulador\rodar_simulador.ps1
+\end{ps}
+Teclas: \cmd{i} impacto, \cmd{r} rajada, \cmd{v} vibração, \cmd{e} estado, \cmd{q} sair. Ele usa a própria
+\cmd{deteccao.h}, compilada como DLL.
+
+\pronto{aparece \cmd{[mqtt] conectado} e, ao apertar \cmd{i}, \cmd{IMPACTO! |a| = 4.30 g} (com pequena variação).}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 1/20_simulador_python}{20\_simulador\_python}. Registro: \cmd{testes/simulador/REGISTRO\_SIMULADOR.md}.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Painel no Node-RED}{Fase 2 $\cdot$ cerca de 20 min}
+
+Broker (janela 1) e simulador (janela 2) rodando. Numa \textbf{janela 3}:
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\nodered\iniciar_node_red.ps1
+\end{ps}
+\begin{saida}
+Server now running at http://127.0.0.1:1880/
+Connected to broker: nodered-eq01-...@mqtts://127.0.0.1:8883
+\end{saida}
+Abra \url{http://127.0.0.1:1880/dashboard}. Sem o \cmd{telegram.json} (próxima etapa), o painel funciona e só os avisos
+ficam de fora.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.5cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fazer} & \textbf{Esperado} \\
+\midrule
+olhar em repouso & Placa ONLINE; medidor em cerca de 1 g; gráfico andando \\
+\cmd{i} no simulador & cartão vermelho por 3 s; linha no histórico \\
+slider em 3,0 & ``✔ placa aplicou 3,00 g'' (depois volte para 2,5) \\
+\cmd{q} no simulador & Placa OFFLINE; latência ``---'' \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\pronto{as quatro linhas acima.}
+
+\begin{cuidado}[Editar o fluxo]
+O \cmd{fluxo\_alarme.json} é \textbf{gerado} por \cmd{nodered/montar\_fluxo.py}. Mudanças pelo editor são sobrescritas na
+próxima geração. E, depois de gerar, reinicie o Node-RED \emph{sem} clicar em Deploy na tela antiga.
+\end{cuidado}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 2/00_visao_geral}{Fase 2, visão geral}, \pdfdoc{estudo/Fase 2/10_fluxo_node_red}{10\_fluxo\_node\_red} e
+\pdfdoc{estudo/Fase 2/30_scripts}{30\_scripts}.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Avisos no Telegram}{Fase 2 $\cdot$ cerca de 15 min}
+
+\begin{enumerate}
+  \item No Telegram, fale com o \textbf{@BotFather}: \cmd{/newbot} $\to$ escolha nome e usuário $\to$ copie o \textbf{token}.
+  \item Crie \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash telegram.json}:
+\begin{saida}
+{ "token": "SEU_TOKEN", "chat_id": 0 }
+\end{saida}
+  \item Mande qualquer mensagem ao seu bot e rode (ele descobre o \cmd{chat\_id} e envia um teste):
+\begin{ps}
+.\nodered\configurar_telegram.ps1
+\end{ps}
+  \item Reinicie o Node-RED (Ctrl+C e o comando da etapa 8). Aperte \cmd{i} no simulador.
+\end{enumerate}
+\pronto{chega ``Impacto detectado: 4,30 g às \ldots'' no celular. Limite: 1 aviso de impacto a cada 30 s.}
+
+\begin{leia}
+\pdfdoc{estudo/Fase 2/20_telegram}{20\_telegram}. O bot do projeto original é \cmd{@alarme\_ufabc\_bot}; crie o seu.
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Teste online com o Wokwi}{Fases 1 e 2 $\cdot$ cerca de 30 min $\cdot$ sem placa}
+
+Aqui roda o \textbf{firmware de verdade}, num ESP32 simulado no navegador. Como o Wokwi não alcança o broker do seu PC,
+usa-se um broker público, com um prefixo de tópicos só seu:
+\begin{ps}
+.\broker_local\criar_perfil_wokwi.ps1
+.\wokwi\preparar_wokwi.ps1
+.\broker_local\gerar_config.ps1
+\end{ps}
+O primeiro comando mostra o \textbf{seu prefixo}. Agora siga o \pdfdoc{guia_teste_wokwi}{guia\_teste\_wokwi} do passo 2 em
+diante, trocando \cmd{ufabc-db33092c} pelo seu prefixo. Para parar o que estiver rodando das etapas anteriores, veja a
+seção ``Ligar e desligar''.
+
+\pronto{o script \cmd{testes/wokwi/verificar\_conexao.py} termina em \cmd{TUDO CERTO} e os testes WP-01 a WP-11 passam.}
+
+\begin{cuidado}[Deixe a janela do Wokwi visível]
+Minimizada ou coberta, o navegador quase congela a simulação: a placa cai, e o relógio dela atrasa (a ``latência'' do
+painel sobe). É uma limitação do Wokwi no navegador; na placa real não acontece.
+\end{cuidado}
+
+% ---------------------------------------------------------------------
+\etapa{Placa real}{Lab de 25/11 $\cdot$ cerca de 2 h $\cdot$ {\color{laranja}ainda não executada: preparada e ensaiada só até a rede}}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l l}
+\toprule
+\textbf{Peça} & \textbf{Pino do ESP32 DevKit V1} \\
+\midrule
+GY-521: VCC / GND & 3V3 / GND \\
+GY-521: SDA / SCL & GPIO 21 / GPIO 22 \\
+LED vermelho (via 220 $\Omega$) & GPIO 26 \\
+LED verde (via 220 $\Omega$, opcional) & GPIO 27 \\
+Buzzer (via transistor NPN) & GPIO 25 \\
+Botão de silenciar (opcional) & GPIO 33 e GND \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{enumerate}
+  \item Ponto de acesso do celular em \textbf{2,4 GHz}, com dados móveis; o mesmo nome e senha no \cmd{wifi.json}.
+  \item Notebook nesse ponto de acesso, rede marcada como \textbf{Privada}. Libere o \cmd{mosquitto.exe} no firewall
+        (o do Windows ou o do antivírus, se for ele quem controla).
+  \item \textbf{Acerte o relógio do PC}: Configurações $\to$ Hora e idioma $\to$ Data e hora $\to$ \emph{Sincronizar agora}.
+  \item Rede e broker (janela 1), painel (janela 2):
+\begin{ps}
+.\broker_local\preparar_rede.ps1
+.\broker_local\iniciar_broker_local.ps1
+\end{ps}
+\begin{ps}
+.\nodered\iniciar_node_red.ps1
+\end{ps}
+  \item Ache a porta e grave (janela 3; troque \cmd{COM5}):
+\begin{ps}
+D:\iot\ferramentas\venv\Scripts\python.exe .\testes\lab\capturar_csv.py --listar
+.\firmware\compilar.ps1 -Porta COM5
+\end{ps}
+  \item Monitor Serial a 115200, fim de linha \emph{New Line}. Faça os testes L-01 a L-11 e as 6 capturas.
+\end{enumerate}
+\pronto{o Serial mostra \cmd{WHO\_AM\_I = 0x68} e \cmd{[mqtt] conectado}, e os testes L-01 a L-11 passam.}
+
+\begin{leia}[O roteiro completo, com plano B e problemas]
+\pdfdoc{lab/roteiro_lab_25-11}{roteiro\_lab\_25-11} (o \cmd{testes/lab/ROTEIRO\_LAB\_25-11.md} é a versão para preencher).
+\end{leia}
+
+% ---------------------------------------------------------------------
+\etapa{Próximas fases}{{\color{laranja}a escrever conforme o projeto avança}}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{O que será feito} \\
+\midrule
+3 & montar na protoboard; esquema elétrico; calibrar limiar, N e histerese com os dados reais; 20 batidas $\to$ 20 alarmes \\
+4 & queda de Wi-Fi e de broker, reset, latência de ida e volta, teste de 1 h, vídeo \\
+5 & checkpoint (04/12) \\
+6 & demonstração ao vivo na bancada (09/12) \\
+7 & apresentação e relatório em LaTeX (11/12) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% #####################################################################
+\parte{Parte III --- Operação e referência}
+\setcounter{section}{4}
+
+\section{Ligar e desligar}
+
+\textbf{Ligar} (cada um numa janela, na pasta do projeto):
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ordem} & \textbf{Com simulador ou placa real} & \textbf{Com o Wokwi} \\
+\midrule
+1 & \cmd{broker\_local\textbackslash iniciar\_broker\_local.ps1} & (não usa o broker local) \\
+2 & \cmd{nodered\textbackslash iniciar\_node\_red.ps1} & \cmd{nodered\textbackslash iniciar\_node\_red.ps1 -Perfil wokwi} \\
+3 & \cmd{simulador\textbackslash rodar\_simulador.ps1} ou a placa & play no Wokwi \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Desligar}, nesta ordem (a placa primeiro, para o aviso de OFFLINE ainda sair):
+\begin{enumerate}
+  \item \textbf{Placa}: parar o Wokwi e fechar a aba; \cmd{q} no simulador; ou tirar a placa do USB.
+  \item \textbf{Node-RED}: Ctrl+C na janela dele. O \textbf{painel e o Telegram param junto}: os dois são parte do Node-RED.
+  \item \textbf{Broker local}: Ctrl+C na janela dele. O broker público (HiveMQ) não roda no seu PC: não há o que desligar.
+  \item \textbf{MQTT Explorer}: \emph{Disconnect} e fechar a janela (usa cerca de 500 MB).
+\end{enumerate}
+Nada volta sozinho ao reiniciar o PC: o serviço do Mosquitto está em início \emph{Manual}. Para conferir se sobrou algo:
+\begin{ps}
+Get-NetTCPConnection -LocalPort 1880,8883 -State Listen -ErrorAction SilentlyContinue
+Get-Process node,mosquitto,"MQTT Explorer" -ErrorAction SilentlyContinue
+Get-Service mosquitto
+\end{ps}
+Sem linhas nos dois primeiros e \cmd{Stopped} no último: tudo parado. (Um \cmd{node} na lista pode ser de outro programa.)
+Se a janela do Node-RED foi fechada e ele continua rodando:
+\begin{ps}
+$n = Get-CimInstance Win32_Process -Filter "Name='node.exe'"
+$n | Where-Object CommandLine -match 'red\.js' | ForEach-Object {
+  Stop-Process -Id $_.ProcessId }
+\end{ps}
+
+\section{Segredos: o que nunca sai do PC}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Em \cmd{D:\textbackslash iot\textbackslash segredos}} & \textbf{Conteúdo e quem cria} \\
+\midrule
+\cmd{perfis\textbackslash local\textbackslash} & CA, certificados e senhas (\cmd{criar\_broker\_local.ps1}) \\
+\cmd{perfis\textbackslash wokwi\textbackslash} & broker público; sem segredo real (\cmd{criar\_perfil\_wokwi.ps1}) \\
+\cmd{perfil-ativo.txt} & qual perfil os scripts usam (\cmd{usar\_perfil.ps1}) \\
+\cmd{wifi.json} & rede da placa (você) \\
+\cmd{telegram.json} & token e chat ID (você e \cmd{configurar\_telegram.ps1}) \\
+\cmd{wokwi-prefixo.txt} & o seu prefixo no broker público (criado sozinho) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+O repositório só tem \cmd{config.example.h}, \cmd{perfil.exemplo.json} e referências \cmd{\$\{\ldots\}}.
+
+\section{Decisões do projeto}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Decisão} & \textbf{Motivo} \\
+\midrule
+alarme local independente da rede & LED e buzzer ficam numa tarefa e num núcleo separados do MQTT; o TLS bloqueia 1 a 2 s \\
+filas em vez de variáveis compartilhadas & só uma tarefa mexe no detector: sem \emph{mutex} e sem \emph{deadlock} \\
+\cmd{deteccao.h} em C++ puro & testada no PC, usada na placa e no simulador: uma implementação só \\
+limiar com \cmd{ack} & comandar não é confirmar: o painel mostra o que a placa aplicou \\
+estado republicado a cada conexão & o alarme é retido e ficaria desatualizado após uma queda \\
+perfis de broker & trocar local, Wokwi ou turma sem tocar no código \\
+broker próprio no PC & a demonstração não depende da internet nem do broker da turma \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Problemas que já tivemos}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.6cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintoma} & \textbf{Causa e correção} \\
+\midrule
+publica sem erro e ninguém recebe & ACL (olhe \cmd{Denied PUBLISH} no broker) ou tópico errado: o limiar é \cmd{config/...}, não \cmd{sensor/...} \\
+placa não alcança o broker (\cmd{estado = -2}) & firewall (no PC original, o do Kaspersky) ou IP que mudou: \cmd{preparar\_rede.ps1} e gravar de novo \\
+latência de segundos ou minutos & relógios diferentes: PC não sincronizado, ou Wokwi pausado \\
+Wokwi cai ao minimizar & o navegador congela a aba: janela visível \\
+Wokwi sem \cmd{[wifi] conectado} & parar e dar play; se preciso, recarregar a página \\
+\cmd{MPU6050 nao responde} & SDA/SCL trocados, VCC fora do 3V3 ou GND solto \\
+não grava: \cmd{Connecting...} & segurar o botão BOOT \\
+\cmd{getUpdates} sem mensagens & mandar uma mensagem \emph{nova} ao bot \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Listas completas: fim do \pdfdoc{guia_teste_wokwi}{guia\_teste\_wokwi} (30 problemas) e do
+\pdfdoc{lab/roteiro_lab_25-11}{roteiro\_lab\_25-11}.
+
+\section{Como atualizar este documento}
+\begin{enumerate}
+  \item Edite \cmd{docs/guia\_completo\_projeto.tex}: a tabela da seção 1, a etapa que mudou, o \cmd{\textbackslash versao} e o
+        histórico abaixo.
+  \item Se o código mudou, confira as faixas de linhas nos \cmd{.tex} dos PDFs de estudo (os comandos
+        \cmd{\textbackslash codigo}). Só recompilar mostraria trechos errados.
+  \item Recompile:
+\begin{ps}
+.\docs\estudo\compilar_pdfs.ps1 ".." "guia_completo_projeto"
+.\docs\estudo\compilar_pdfs.ps1 "Fase 1"
+\end{ps}
+\end{enumerate}
+
+\needspace{7\baselineskip}\textbf{Histórico deste documento}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Versão} & \textbf{Data} & \textbf{O que mudou} \\
+\midrule
+1.0 & 24/11/2026 & primeira versão: fases 0 a 2 e preparação do lab de 25/11 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

@@ -89,7 +89,10 @@ FN_DADOS = r"""
 // Uma mensagem {ax, ay, az, mag, ts} vira:
 //  saida 1: tres pontos para o grafico (um por eixo; o topic e a serie)
 //  saida 2: a magnitude para o medidor
-//  saida 3: a latencia media (agora - ts) das ultimas 10 mensagens
+//  saida 3: a latencia media (agora - ts) das ultimas 10 mensagens.
+//           Compara DOIS relogios (PC e placa): acima de 2 s, ou negativa,
+//           o provavel e relogio errado, e nao rede lenta. No Wokwi, o
+//           relogio da placa para quando a simulacao e pausada.
 const d = msg.payload;
 if (typeof d !== "object" || d === null || typeof d.mag !== "number") {
     node.status({fill: "red", shape: "ring", text: "mensagem invalida"});
@@ -105,12 +108,15 @@ const medidor = {payload: Number(d.mag.toFixed(2))};
 // ts so e hora de verdade depois do NTP (ms desde 1970 > 10^12)
 let latencia = null;
 if (typeof d.ts === "number" && d.ts > 1e12) {
-    const amostras = context.get("lat") || [];
+    const amostras = flow.get("lat") || [];     // zerada por "online/offline"
     amostras.push(Date.now() - d.ts);
     while (amostras.length > 10) amostras.shift();
-    context.set("lat", amostras);
+    flow.set("lat", amostras);
     const media = amostras.reduce((a, b) => a + b, 0) / amostras.length;
-    latencia = {payload: Math.round(media) + " ms"};
+    const suspeita = media > 2000 || media < -50;
+    const txt = Math.abs(media) < 1000 ? Math.round(media) + " ms"
+                                       : (media / 1000).toFixed(1).replace(".", ",") + " s";
+    latencia = {payload: txt + (suspeita ? " (conferir relógios)" : "")};
 }
 node.status({fill: "green", shape: "dot", text: "|a| = " + d.mag.toFixed(2) + " g"});
 return [eixos, medidor, latencia];
@@ -133,7 +139,7 @@ fluxo("ui_grafico", "ui-chart", 640, 40, [[]], group="g_acel", name="gráfico Ax
 fluxo("ui_medidor", "ui-gauge", 640, 80, [], group="g_mag", name="medidor |a|", order=1,
       value="payload", valueType="msg", width=4, height=3, gtype="gauge-half", gstyle="needle",
       title="|a|", alwaysShowTitle=False, floatingTitlePosition="top-left", units="g", icon="",
-      prefix="", suffix="g", min=0, max=8,
+      prefix="", suffix="", min=0, max=8,
       segments=[{"from": "0", "color": "#2E7D32"}, {"from": "2.2", "color": "#F9A825"},
                 {"from": "2.5", "color": "#B71C1C"}],
       sizeThickness=16, sizeGap=4, sizeKeyThickness=8, styleRounded=True, styleGlow=False, className="")
@@ -161,10 +167,12 @@ const antes = context.get("antes");
 context.set("antes", online);
 const aviso = (antes === undefined || antes === online) ? null :
     {payload: online ? "✅ Placa ONLINE novamente (" + hora + ")" : "📴 Placa OFFLINE (" + hora + ")"};
-return [msg, aviso];
+// saida 3: a cada mudanca, descarta as medidas de latencia anteriores
+flow.set("lat", []);
+return [msg, aviso, {payload: online ? "medindo…" : "—"}];
 """
-fluxo("fn_status", "function", 380, 200, [["ui_status"], ["link_telegram"]], name="online/offline",
-      func=FN_STATUS.strip(), outputs=2, timeout=0, noerr=0, initialize="", finalize="", libs=[])
+fluxo("fn_status", "function", 380, 200, [["ui_status"], ["link_telegram"], ["ui_latencia"]], name="online/offline",
+      func=FN_STATUS.strip(), outputs=3, timeout=0, noerr=0, initialize="", finalize="", libs=[])
 
 TPL_STATUS = r"""
 <template>
@@ -186,13 +194,14 @@ export default {
 </script>
 
 <style scoped>
-.caixa { color: white; padding: 10px; border-radius: 6px; text-align: center; }
+.caixa { color: white; padding: 6px 10px; border-radius: 6px; text-align: center; height: 100%;
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 .titulo { font-size: 1.2em; font-weight: bold; }
 .detalhe { font-size: 0.85em; opacity: 0.9; }
 </style>
 """
 fluxo("ui_status", "ui-template", 640, 200, [[]], group="g_estado", page="", ui="", name="placa online/offline",
-      order=2, width="4", height="1", head="", format=TPL_STATUS.strip(), storeOutMessages=True,
+      order=2, width="4", height="2", head="", format=TPL_STATUS.strip(), storeOutMessages=True,
       passthru=False, resendOnRefresh=True, templateScope="local", className="")
 
 # =====================================================================
@@ -274,13 +283,14 @@ export default {
 </script>
 
 <style scoped>
-.caixa { color: white; padding: 14px; border-radius: 6px; text-align: center; transition: background 0.3s; }
+.caixa { color: white; padding: 10px 14px; border-radius: 6px; text-align: center; transition: background 0.3s;
+  height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 .titulo { font-size: 1.7em; font-weight: bold; }
 .detalhe { font-size: 0.9em; opacity: 0.95; margin-top: 4px; }
 </style>
 """
 fluxo("ui_indicador", "ui-template", 640, 280, [[]], group="g_estado", page="", ui="", name="indicador de alarme",
-      order=1, width="4", height="2", head="", format=TPL_ALARME.strip(), storeOutMessages=True,
+      order=1, width="4", height="3", head="", format=TPL_ALARME.strip(), storeOutMessages=True,
       passthru=False, resendOnRefresh=True, templateScope="local", className="")
 
 fluxo("ui_historico", "ui-table", 640, 320, [], group="g_hist", name="histórico", label="", order=1,

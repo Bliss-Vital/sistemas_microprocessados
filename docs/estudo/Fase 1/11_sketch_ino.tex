@@ -36,9 +36,9 @@ Os números à esquerda são as linhas do arquivo.}
 \end{itemize}
 
 % =====================================================================
-\section{Bibliotecas e os nossos arquivos (linhas 24--35)}
+\section{Bibliotecas e os nossos arquivos (linhas 24--38)}
 
-\codigo{\INO}{24}{35}
+\codigo{\INO}{24}{38}
 
 \begin{itemize}
   \item \cmd{WiFi.h} / \cmd{WiFiClientSecure.h}: rede e TLS (vêm com o core do ESP32).
@@ -50,9 +50,9 @@ Os números à esquerda são as linhas do arquivo.}
 \end{itemize}
 
 % =====================================================================
-\section{Pinos e tempos (linhas 37--57)}
+\section{Pinos e tempos (linhas 40--60)}
 
-\codigo{\INO}{37}{57}
+\codigo{\INO}{40}{60}
 
 \begin{itemize}
   \item \cmd{constexpr}: uma constante que o compilador conhece; não ocupa RAM e não pode ser
@@ -65,9 +65,9 @@ Os números à esquerda são as linhas do arquivo.}
 \end{itemize}
 
 % =====================================================================
-\section{As mensagens entre tarefas (linhas 59--92)}
+\section{As mensagens entre tarefas (linhas 62--98)}
 
-\codigo{\INO}{59}{92}
+\codigo{\INO}{62}{98}
 
 \begin{itemize}
   \item \cmd{struct Amostra}: o que o sensor manda ao alarme (3 eixos e o instante).
@@ -80,9 +80,9 @@ Os números à esquerda são as linhas do arquivo.}
 \end{itemize}
 
 % =====================================================================
-\section{Hora e fila de eventos (linhas 94--115)}
+\section{Hora e fila de eventos (linhas 100--121)}
 
-\codigo{\INO}{94}{115}
+\codigo{\INO}{100}{121}
 
 \begin{itemize}
   \item \cmd{relogioSincronizado()}: antes do NTP, o relógio do ESP32 começa em 1970. Se a hora
@@ -94,9 +94,9 @@ Os números à esquerda são as linhas do arquivo.}
 \end{itemize}
 
 % =====================================================================
-\section{Calibração (linhas 117--152)}
+\section{Calibração (linhas 123--158)}
 
-\codigo{\INO}{117}{152}
+\codigo{\INO}{123}{158}
 
 Com a placa parada e deitada, o sensor deveria marcar $(0,\,0,\,1)$ g. Na prática cada
 chip tem um pequeno erro (\emph{offset}). A calibração mede 200 amostras (2 s), calcula a
@@ -114,9 +114,9 @@ em zero: \cmd{placa nao esta deitada (z = -0.05 g); sem calibracao} --- a prote�
 \end{viu}
 
 % =====================================================================
-\section{tarefaSensor: 100 Hz exatos (linhas 154--172)}
+\section{tarefaSensor: 100 Hz exatos (linhas 160--178)}
 
-\codigo{\INO}{154}{172}
+\codigo{\INO}{160}{178}
 
 \begin{itemize}
   \item \cmd{vTaskDelayUntil(\&proximo, 10 ms)} acorda a tarefa a cada 10 ms \emph{contados a
@@ -136,10 +136,10 @@ em zero: \cmd{placa nao esta deitada (z = -0.05 g); sem calibracao} --- a prote�
 \end{analogia}
 
 % =====================================================================
-\section{tarefaAlarme: detecção, LED e buzzer (linhas 177--237)}
+\section{tarefaAlarme: detecção, LED e buzzer (linhas 183--251)}
 
 \subsection{Preparação}
-\codigo{\INO}{177}{197}
+\codigo{\INO}{183}{203}
 
 \begin{itemize}
   \item \cmd{buzzer()}: a mesma função serve para os dois tipos de buzzer (veja a seção 3).
@@ -149,7 +149,7 @@ em zero: \cmd{placa nao esta deitada (z = -0.05 g); sem calibracao} --- a prote�
 \end{itemize}
 
 \subsection{Cada amostra}
-\codigo{\INO}{198}{237}
+\codigo{\INO}{204}{251}
 
 \begin{enumerate}
   \item \textbf{Limiar novo?} Se o painel mandou, o detector valida (faixa 1,2--8 g, rejeita
@@ -170,9 +170,9 @@ simples e não tem risco de \emph{deadlock}.
 \end{projeto}
 
 % =====================================================================
-\section{MQTT: recebendo o limiar (linhas 239--274)}
+\section{MQTT: recebendo o limiar (linhas 253--288)}
 
-\codigo{\INO}{239}{274}
+\codigo{\INO}{253}{288}
 
 \begin{itemize}
   \item \cmd{\#if MODO\_WOKWI}: o \emph{pré-processador} escolhe uma das duas linhas antes de
@@ -185,18 +185,18 @@ simples e não tem risco de \emph{deadlock}.
 \end{itemize}
 
 % =====================================================================
-\section{MQTT: publicando eventos (linhas 276--298)}
+\section{MQTT: publicando eventos (linhas 290--312)}
 
-\codigo{\INO}{276}{298}
+\codigo{\INO}{290}{312}
 
 O JSON é montado com \cmd{snprintf}, que nunca escreve além do tamanho do vetor. Todos os
 eventos são \textbf{retidos}: quem abrir o painel depois vê o último alarme e o último
 limiar confirmado.
 
 % =====================================================================
-\section{MQTT: conectar (linhas 300--317)}
+\section{MQTT: conectar (linhas 314--331)}
 
-\codigo{\INO}{300}{317}
+\codigo{\INO}{314}{331}
 
 \begin{itemize}
   \item Os quatro últimos argumentos do \cmd{connect} são o \textbf{LWT}: tópico de status,
@@ -208,12 +208,13 @@ limiar confirmado.
 \end{itemize}
 
 % =====================================================================
-\section{tarefaMqtt (linhas 319--402)}
+\section{tarefaMqtt (linhas 333--426)}
 
 \subsection{Preparação}
-\codigo{\INO}{319}{347}
+\codigo{\INO}{333}{365}
 
 \begin{itemize}
+  \item \cmd{pedirHora()}: liga (ou religa) o cliente NTP, no fuso UTC$-$3.
   \item \cmd{clientId}: no Wokwi, aleatório (todas as placas simuladas têm o mesmo MAC); na
         placa, o final do MAC.
   \item \cmd{setCACert(CA\_CERT)}: o certificado da \emph{nossa} CA, do \cmd{config.h}.
@@ -222,11 +223,13 @@ limiar confirmado.
 \end{itemize}
 
 \subsection{O laço}
-\codigo{\INO}{348}{402}
+\codigo{\INO}{366}{426}
 
 \begin{enumerate}
   \item \textbf{Wi-Fi}: \cmd{setAutoReconnect} cuida da reconexão; o código só avisa mudanças.
-  \item \textbf{NTP}: pedido uma vez, quando a rede sobe (fuso UTC$-$3).
+  \item \textbf{NTP}: pedido quando a rede sobe e \textbf{de novo a cada reconexão} ao broker
+        (\cmd{jaConectou}). Sozinho, o cliente NTP só repete a cada 1 h. No Wokwi isso importa muito: com a
+        simulação pausada, o relógio da placa para, e a latência do painel disparava (276 s em 24/11).
   \item \textbf{MQTT com \emph{backoff}}: se falhar, a próxima tentativa espera o dobro (1, 2,
         4, 8, 16, 30 s). Não martela o broker e, como é só uma comparação de tempo, não trava.
   \item \textbf{LED azul}: aceso = MQTT ok; piscando = só Wi-Fi.
@@ -242,9 +245,9 @@ quando a conexão voltar; o painel vê \cmd{offline} pelo LWT enquanto isso (W-1
 \end{banca}
 
 % =====================================================================
-\section{setup() (linhas 404--451)}
+\section{setup() (linhas 428--475)}
 
-\codigo{\INO}{404}{451}
+\codigo{\INO}{428}{475}
 
 \begin{itemize}
   \item \cmd{INPUT\_PULLUP}: liga um resistor interno ao 3,3 V; o botão liga o pino ao GND.
@@ -258,12 +261,14 @@ quando a conexão voltar; o painel vê \cmd{offline} pelo LWT enquanto isso (W-1
 \end{itemize}
 
 % =====================================================================
-\section{loop(): comandos do Monitor Serial (linhas 453--483)}
+\section{loop(): comandos do Monitor Serial (linhas 477--519)}
 
-\codigo{\INO}{453}{483}
+\codigo{\INO}{477}{519}
 
 O \cmd{loop()} também é uma tarefa (núcleo 1, prioridade baixa). Ele junta os caracteres
 até o Enter e interpreta: \cmd{ajuda}, \cmd{estado}, \cmd{limiar X} (usa a mesma
-\cmd{filaLimiar} do painel, então passa pela mesma validação) e \cmd{teste}.
+\cmd{filaLimiar} do painel, então passa pela mesma validação), \cmd{teste} e \cmd{csv N}, que pede à
+\cmd{tarefaAlarme} para imprimir $N$ segundos de amostras em CSV (até 600 s). É o que o
+\cmd{testes/lab/capturar\_csv.py} usa para colher os dados da calibração.
 
 \end{document}

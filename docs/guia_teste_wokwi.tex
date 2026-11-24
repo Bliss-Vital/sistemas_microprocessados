@@ -1,0 +1,405 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{Guia do teste online com o Wokwi}
+\input{estudo/estilo}
+\usepackage{textcomp}
+\geometry{margin=1.9cm}
+
+% comandos para copiar (PowerShell): texto claro em fundo escuro
+\lstdefinestyle{ps}{basicstyle=\ttfamily\small\color{white},backgroundcolor=\color{black!85},
+  frame=single,rulecolor=\color{black!85},numbers=none,xleftmargin=4pt,framexleftmargin=2pt,
+  language={},upquote=true,breaklines=true,columns=fullflexible,keepspaces=true,
+  postbreak={},aboveskip=5pt,belowskip=5pt}
+% saida esperada: fundo claro
+\lstdefinestyle{saida}{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{verdeclaro},
+  frame=single,rulecolor=\color{verde!50},numbers=none,xleftmargin=4pt,framexleftmargin=2pt,
+  language={},breaklines=true,columns=fullflexible,keepspaces=true,postbreak={},aboveskip=5pt,belowskip=5pt}
+\lstnewenvironment{ps}{\lstset{style=ps}}{}
+\lstnewenvironment{saida}{\lstset{style=saida}}{}
+
+\newtcolorbox{cuidado}[1][Cuidado]{enhanced,breakable,colback=red!5,colframe=vermelho,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt}
+\newcommand{\chk}{\ding{111}\ }
+\newcommand{\pronto}[1]{\par\smallskip{\color{verde}\bfseries\ding{51} Pronto quando:} #1\par}
+\titleformat{\section}{\Large\bfseries\color{azul}}{Passo \thesection.}{0.6em}{}
+
+\begin{document}
+\capa{Teste online com o Wokwi}{Placa simulada $\to$ MQTT $\to$ painel e Telegram, passo a passo}%
+{Siga na ordem. Só avance quando o ``Pronto quando'' do passo for verdade. Problemas e correções: no fim.}
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.0cm,every node/.style={font=\small}]
+  \node[caixa,fill=laranjaclaro] (wk) {\textbf{Wokwi}\\(navegador)\\ESP32 + MPU6050};
+  \node[caixa,fill=cinzaclaro,right=2.2cm of wk] (br) {\textbf{Broker público}\\\cmd{broker.hivemq.com}};
+  \node[caixa,fill=azulclaro,right=2.2cm of br] (nr) {\textbf{Node-RED}\\(notebook)\\painel};
+  \node[caixa,fill=verdeclaro,below=0.9cm of nr] (tg) {\textbf{Telegram}\\(celular)};
+  \node[caixa,fill=azulclaro,below=0.9cm of br] (ex) {\textbf{MQTT Explorer}\\(notebook)};
+  \draw[seta,<->,>=Stealth] (wk) -- node[above]{1883} node[below]{sem TLS} (br);
+  \draw[seta,<->,>=Stealth] (br) -- node[above]{8883} node[below]{TLS} (nr);
+  \draw[seta,<->,>=Stealth] (br) -- node[right]{1883} (ex);
+  \draw[seta] (nr) -- node[right]{avisos} (tg);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Ida} (placa $\to$ PC): \cmd{accel/xyz} (10 por segundo), \cmd{alarme}, \cmd{status}, \cmd{threshold/ack}.
+\textbf{Volta} (PC $\to$ placa): \cmd{threshold}, o limiar do alarme. Todos os tópicos começam com o prefixo
+\cmd{ufabc-db33092c/}, que é único do projeto, porque o broker é aberto a qualquer pessoa.
+
+\begin{projeto}[O que precisa estar instalado (já está, no D:)]
+MQTT Explorer $\cdot$ Node-RED com Dashboard 2.0 e nó do Telegram $\cdot$ Python do \cmd{D:\textbackslash iot\textbackslash ferramentas\textbackslash venv}
+$\cdot$ perfil \cmd{wokwi} em \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash perfis\textbackslash wokwi} (anexo B).
+O notebook só precisa de \textbf{internet}: não usa o hotspot, nem o broker local, nem placa.
+\end{projeto}
+
+\begin{viu}[Da segunda vez em diante]
+Com o projeto salvo no Wokwi e a conexão salva no MQTT Explorer, vá direto:
+passo 4 $\to$ passo 5 $\to$ passo 6 (só o teste) $\to$ passo 7 $\to$ passo 8 $\to$ passo 9. Se o \textbf{firmware mudou},
+refaça também os passos 1 e 2.
+\end{viu}
+
+% =====================================================================
+\section{Gerar os arquivos do Wokwi}
+
+Abra o Terminal (PowerShell) e rode, \textbf{nesta ordem}:
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\wokwi\preparar_wokwi.ps1
+.\broker_local\gerar_config.ps1
+\end{ps}
+O primeiro script cria a pasta \cmd{wokwi\textbackslash projeto}. O último devolve o \cmd{config.h} do firmware ao modo da
+placa real (sem ele, o lab usaria a configuração do Wokwi).
+
+\pronto{a pasta \cmd{wokwi\textbackslash projeto} tem 6 arquivos: \cmd{sketch.ino}, \cmd{diagram.json}, \cmd{config.h},
+\cmd{deteccao.h}, \cmd{mpu6050.h} e \cmd{libraries.txt}.}
+
+% =====================================================================
+\section{Montar o projeto no Wokwi}
+
+\begin{enumerate}
+  \item Abra \url{https://wokwi.com/projects/new/esp32} e faça login (para poder salvar).
+  \item Na aba \cmd{sketch.ino}: Ctrl+A, apague e cole o conteúdo do seu \cmd{sketch.ino}.
+  \item Na aba \cmd{diagram.json}: Ctrl+A, apague e cole o seu. O circuito aparece à direita, já ligado.
+  \item Na \textbf{seta ao lado das abas} $\to$ \emph{New file\ldots}: crie cada arquivo com o nome \textbf{exato} e cole o conteúdo:
+        \cmd{config.h}, \cmd{deteccao.h}, \cmd{mpu6050.h} e \cmd{libraries.txt}.
+  \item \textbf{Save} (botão no alto da página).
+\end{enumerate}
+
+\begin{cuidado}[Cuidado: senhas]
+O projeto do Wokwi é \textbf{público}. Cole só o \cmd{config.h} da pasta \cmd{wokwi\textbackslash projeto}. O de
+\cmd{firmware\textbackslash alarme\_iot} tem a senha do Wi-Fi e do broker. Confira na aba \cmd{config.h}: tem que estar
+\cmd{\#define MODO\_WOKWI 1} e \cmd{WIFI\_SSID "Wokwi-GUEST"}.
+\end{cuidado}
+
+\pronto{as 6 abas existem, o circuito aparece e o \cmd{config.h} tem \cmd{MODO\_WOKWI 1}.}
+
+% =====================================================================
+\section{Configurar o MQTT Explorer}
+
+\begin{enumerate}
+  \item Abra \cmd{D:\textbackslash iot\textbackslash ferramentas\textbackslash mqtt-explorer\textbackslash MQTT-Explorer-0.3.5.exe}.
+  \item Clique em \textbf{+} (\emph{Connections}) e preencha:
+\end{enumerate}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{l l}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Name & \cmd{Wokwi HiveMQ} \\
+Protocol & \cmd{mqtt://} \\
+Host & \cmd{broker.hivemq.com} \\
+Port & \cmd{1883} \\
+Username / Password & (vazios) \\
+Encryption (tls) & \textbf{desligado} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}[resume]
+  \item \textbf{Advanced}: apague as assinaturas \cmd{\#} e \cmd{\$SYS/\#}; digite \cmd{ufabc-db33092c/\#} e clique em \textbf{Add}.
+        (Com \cmd{\#} viria o tráfego do mundo inteiro.)
+  \item \textbf{Back} $\to$ \textbf{Save} $\to$ \textbf{Connect}.
+\end{enumerate}
+
+\pronto{aparece a árvore \cmd{ufabc-db33092c}, com as últimas mensagens guardadas (retidas). Com o Wokwi
+parado, \cmd{status = offline}: é o normal agora.}
+
+% =====================================================================
+\section{Ligar a placa simulada}
+
+\begin{enumerate}
+  \item Deixe o Wokwi numa \textbf{janela própria} (arraste a aba para fora), sempre visível. Escondida, o navegador
+        quase congela a simulação.
+  \item Clique em \textbf{play} (triângulo verde) e espere compilar.
+  \item No Serial, embaixo do circuito, devem aparecer estas linhas (com outras no meio):
+\end{enumerate}
+\begin{saida}
+MODO WOKWI: broker publico, sem TLS
+[mpu] WHO_AM_I = 0x68 (MPU6050); escala +-8 g; 100 Hz
+[calib] offsets x=... y=... z=...
+[wifi] conectado, IP 10.10.0.2, RSSI ...
+[mqtt] conectando a broker.hivemq.com:1883 como esp32-wk-...
+[mqtt] conectado; status=online; assinando o limiar
+\end{saida}
+
+\pronto{no MQTT Explorer, \cmd{status} virou \textbf{online} e \cmd{accel/xyz} muda várias vezes por segundo
+(pode levar uns 10 s).}
+
+% =====================================================================
+\section{Ligar o painel (Node-RED)}
+
+Numa janela nova do Terminal (\textbf{janela 1}, que fica aberta):
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\nodered\iniciar_node_red.ps1 -Perfil wokwi
+\end{ps}
+O \cmd{-Perfil wokwi} é \textbf{obrigatório}: sem ele o painel procura o broker local. Espere (cerca de 20 s):
+\begin{saida}
+Node-RED com o perfil 'wokwi' (broker.hivemq.com:8883, usuario 'publico')
+[info] Server now running at http://127.0.0.1:1880/
+[info] [mqtt-broker:Broker (perfil ativo)] Connected to broker: ...@mqtts://broker.hivemq.com:8883
+\end{saida}
+Abra no navegador, \textbf{ao lado} da janela do Wokwi: \url{http://127.0.0.1:1880/dashboard}
+
+\pronto{o painel mostra \textbf{Placa ONLINE}, o gráfico anda e o medidor marca cerca de 1 g com a placa deitada.}
+
+% =====================================================================
+\section{Preparar o Telegram}
+
+Numa segunda janela (\textbf{janela 2}):
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\nodered\configurar_telegram.ps1 -SoTeste
+\end{ps}
+\begin{saida}
+Token OK: bot @alarme_ufabc_bot (...)
+Mensagem de teste enviada. Confira no Telegram.
+\end{saida}
+
+\pronto{a mensagem ``Bot do alarme IoT configurado'' chegou no celular.}
+
+\begin{projeto}[Só se o Telegram ainda não estiver configurado neste PC]
+\begin{enumerate}[leftmargin=*]
+  \item No Telegram, fale com o \textbf{@BotFather} $\to$ \cmd{/newbot} (bot novo) ou \cmd{/mybots} (token do atual).
+  \item Crie \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash telegram.json} com:
+\begin{lstlisting}[style=saida]
+{ "token": "SEU_TOKEN", "chat_id": 0 }
+\end{lstlisting}
+  \item Mande qualquer mensagem ao bot e rode \cmd{.\textbackslash nodered\textbackslash configurar\_telegram.ps1} \textbf{sem} \cmd{-SoTeste}:
+        ele descobre o \cmd{chat\_id} sozinho.
+  \item Feche e abra de novo o Node-RED (passo 5), que só lê o arquivo ao iniciar.
+\end{enumerate}
+O token é uma senha: nunca em print, no Wokwi ou no GitHub.
+\end{projeto}
+
+% =====================================================================
+\clearpage
+\section{Verificar a conexão inteira}
+
+Na janela 2:
+\begin{ps}
+D:\iot\ferramentas\venv\Scripts\python.exe .\testes\wokwi\verificar_conexao.py --limiar
+\end{ps}
+O script testa cada elo e, com \cmd{-{}-limiar}, também a volta (PC $\to$ placa). Ele reenvia o limiar que já está valendo,
+então nada muda. Leva cerca de 20 s. Resultado esperado:
+\begin{saida}
+[OK] 1. broker.hivemq.com:1883 (sem TLS): Success
+[OK] 2. broker.hivemq.com:8883 (TLS, ca.crt do perfil): Success
+[OK] 3. ida e volta de uma mensagem: recebida
+[OK] 4. placa do Wokwi: status = online
+[OK] 5. dados ao vivo (accel/xyz): 100 mensagens em 10 s (10.0/s)
+[OK] 6. Node-RED: painel em 127.0.0.1:1880: HTTP 200
+[OK] 7. limiar 2.5 enviado: ack {"limiar":2.50,"aceito":true,...}
+
+TUDO CERTO
+\end{saida}
+Se algo falhar, resolva o \textbf{primeiro} \cmd{FALHOU} da lista (os seguintes costumam ser consequência) e rode de novo:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X l}
+\toprule
+\textbf{Item} & \textbf{O elo com problema} & \textbf{Volte ao} \\
+\midrule
+1, 2, 3 & internet do notebook ou broker público & problemas P-10 a P-12 \\
+4, 5 & a placa do Wokwi & passo 4 \\
+6 & o Node-RED não está aberto & passo 5 \\
+7 & a placa não recebe do PC & passo 4 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+O item 6 só prova que o painel está aberto. Que ele está no perfil certo, você vê pelo \textbf{Placa ONLINE} do passo 5.
+
+\pronto{\cmd{TUDO CERTO}.}
+
+% =====================================================================
+\clearpage
+\section{Fazer os testes}
+
+Faça na ordem. \cmd{teste} é digitado no \textbf{Serial do Wokwi} e simula um impacto de +4 g por 50 ms.
+Nos testes WP-08 a WP-10, use o quadro \textbf{Publish} do MQTT Explorer, formato \emph{raw}, com este tópico:
+\begin{saida}
+ufabc-db33092c/config/eq01/threshold
+\end{saida}
+\textbf{Atenção:} é \cmd{config}, e não \cmd{sensor}. Clicar num tópico da árvore preenche o campo \emph{Topic} do
+\emph{Publish}: clique em \cmd{config} $\to$ \cmd{eq01} $\to$ \cmd{threshold}. O \cmd{sensor/eq01/threshold} só existe por
+causa do \cmd{ack}, que é a \emph{resposta} da placa; ninguém escuta o que for publicado nele.
+
+\renewcommand{\arraystretch}{1.15}
+\begin{center}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X c}
+\toprule
+\textbf{\#} & \textbf{Fazer} & \textbf{Esperado} & \textbf{OK} \\
+\midrule
+WP-01 & olhar o painel & Placa ONLINE; gráfico andando & \chk \\
+WP-02 & clicar no MPU6050 e mexer X, Y e Z & as três curvas e o medidor acompanham & \chk \\
+WP-03 & voltar X = 0, Y = 0, Z = 1; digitar \cmd{teste} + Enter & LED vermelho e buzzer; cartão vermelho cerca de 3 s; linha no histórico; ``Impacto detectado'' no Telegram & \chk \\
+WP-04 & slider do painel em 4,0 & ``✔ placa aplicou 4,00 g''; no Serial, \cmd{limiar 4.00 g aplicado} & \chk \\
+WP-05 & slider de volta em 2,5 & ``✔ placa aplicou 2,50 g'' & \chk \\
+WP-06 & esperar 30 s desde o último aviso; \cmd{teste}; esperar \cmd{rearmado}; \cmd{teste} de novo & 2 alarmes no painel e \textbf{1} aviso no Telegram (limite de 30 s) & \chk \\
+WP-07 & esperar 30 s; \cmd{teste} & aviso com ``(+1 impacto(s)\ldots)'' & \chk \\
+WP-08 & no Explorer, publicar \cmd{3} \textbf{com} retain & slider vai a 3; ``✔ placa aplicou 3,00 g''; \cmd{threshold/ack} com \cmd{"aceito":true} & \chk \\
+WP-09 & publicar \cmd{abc} \textbf{sem} retain & ``✖ placa recusou o pedido''; \cmd{"aceito":false} & \chk \\
+WP-10 & publicar \cmd{2.5} \textbf{com} retain & volta ao normal & \chk \\
+WP-11 & parar a simulação & em até cerca de 22 s: Placa OFFLINE e aviso no Telegram & \chk \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Encerrar}
+
+\begin{enumerate}
+  \item Confira que o limiar voltou a \textbf{2,5} (WP-10).
+  \item \textbf{Pare o Wokwi} e espere o aviso de OFFLINE (WP-11).
+  \item \textbf{Ctrl+C} na janela 1. Isso encerra o Node-RED, o painel \textbf{e} o Telegram, que são uma coisa só.
+  \item No MQTT Explorer, \emph{Disconnect} e feche a janela. O broker público não roda no seu PC: não há o que desligar.
+  \item Confira o que sobrou:
+\end{enumerate}
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+Get-NetTCPConnection -LocalPort 1880,8883 -State Listen -ErrorAction SilentlyContinue
+Select-String "MODO_WOKWI" .\firmware\alarme_iot\config.h
+\end{ps}
+O primeiro não deve mostrar nada (tudo parado). O segundo deve mostrar \cmd{\#define MODO\_WOKWI 0}; se mostrar 1, rode
+\cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1}. O histórico do painel guarda os eventos deste teste.
+
+\newpage
+% =====================================================================
+\section*{Problemas e correções}
+\addcontentsline{toc}{section}{Problemas}
+
+\subsection*{No Wokwi}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{5.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Sintoma} & \textbf{Correção} \\
+\midrule
+P-01 & \cmd{PubSubClient.h: No such file} & falta o \cmd{libraries.txt} (com a linha \cmd{PubSubClient}) ou adicione na aba \emph{Library Manager} \\
+P-02 & \cmd{config.h} (ou outro \cmd{.h}): \cmd{No such file} & o nome da aba não está exato \\
+P-03 & não aparece \cmd{MODO WOKWI} no Serial & o \cmd{config.h} é o da placa real: \textbf{apague já} (tem senhas) e cole o de \cmd{wokwi\textbackslash projeto} \\
+P-04 & \textbf{não aparece \cmd{[wifi] conectado}}, ou aparece \cmd{[wifi] sem conexao} \emph{(aconteceu em 24/11)} & o Wi-Fi simulado travou: parar, esperar uns 10 s e dar play; se não voltar, recarregar a página (F5). Confira \cmd{Wokwi-GUEST} e \cmd{WIFI\_CANAL 6} no \cmd{config.h} \\
+P-05 & \cmd{[mqtt] falhou, estado = -2} ou \cmd{-4} & não alcançou o broker: espere, ele tenta sozinho (até 30 s entre tentativas); persistiu, parar e dar play \\
+P-06 & \cmd{[mqtt] conexao perdida, estado = -3} & a simulação ficou pausada ou escondida por mais de 22 s. Reconecta sozinha; mantenha a janela visível \\
+P-07 & a placa para no meio do teste (verificação: item 5 com menos de 10/s ou item 7 falha) \emph{(aconteceu em 24/11)} & veja se o cronômetro da simulação está andando e se o Serial mostra reconexão; janela visível; se ficar parada, parar e dar play \\
+P-08 & \cmd{MPU6050 nao responde}, repetindo & circuito diferente: cole de novo o \cmd{diagram.json} \\
+P-09 & \cmd{placa nao esta deitada} & MPU6050 com X = 0, Y = 0, Z = 1; parar e dar play \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Broker e MQTT Explorer}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{5.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Sintoma} & \textbf{Correção} \\
+\midrule
+P-10 & verificação: item 1 falha & sem internet ou rede que bloqueia a 1883: teste no hotspot do celular \\
+P-11 & verificação: item 2 falha & antivírus inspecionando o TLS, rede que bloqueia a 8883 ou \cmd{ca.crt} errado (anexo B) \\
+P-12 & mensagens atrasadas ou item 3 falha & o broker público às vezes leva cerca de 10 s na primeira assinatura: espere e repita \\
+P-13 & Explorer: milhares de tópicos estranhos & assinatura \cmd{\#}: deixe só \cmd{ufabc-db33092c/\#} (passo 3) \\
+P-14 & Explorer mostra dados, mas antigos & são mensagens \emph{retidas}; olhe o \cmd{status} e se \cmd{accel/xyz} está mudando \\
+P-15 & \cmd{mosquitto\_sub -W} não termina & visto neste PC: use Ctrl+C ou prefira o \cmd{verificar\_conexao.py} \\
+\bottomrule
+\end{tabularx}
+
+\clearpage
+\subsection*{Painel (Node-RED)}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{5.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Sintoma} & \textbf{Correção} \\
+\midrule
+P-16 & publico o limiar no Explorer e \textbf{nada muda} \emph{(aconteceu em 24/11)} & tópico errado (\cmd{sensor/...} em vez de \cmd{config/...}, passo 8) ou placa OFFLINE. Com a placa offline, só o slider se move; com \textbf{retain}, ela aplica quando voltar \\
+P-17 & latência com ``(conferir relógios)'' \emph{(aconteceu em 24/11: 276 s)} & não é rede lenta: os relógios da placa e do PC não batem. \textbf{No Wokwi}, o relógio para junto com a simulação pausada; ao reconectar, a placa acerta a hora em alguns segundos. \textbf{No PC}: Windows $\to$ Configurações $\to$ Hora e idioma $\to$ Data e hora $\to$ \emph{Sincronizar agora} \\
+P-18 & \textbf{Placa OFFLINE} com o Node-RED conectado \emph{(aconteceu em 24/11)} & o problema está no Wokwi: veja o Serial (P-04 a P-06) e rode a verificação \\
+P-19 & \cmd{nada escutando na porta 8883} ou perfil \cmd{'local'} no início & faltou \cmd{-Perfil wokwi}: Ctrl+C e repita o passo 5 \\
+P-20 & painel não abre & a janela 1 foi fechada; repita o passo 5 \\
+P-21 & \cmd{port in use} / \cmd{EADDRINUSE} & já há um Node-RED aberto: feche a outra janela \\
+P-22 & \cmd{Bad JSON escape sequence} & \cmd{perfil.json} com barra simples: no \cmd{"ca"}, use \cmd{/} (anexo B) \\
+P-23 & slider fica em ``aguardando a placa'' & a placa está offline ou não recebeu: passo 7 com \cmd{-{}-limiar} \\
+P-24 & Placa ONLINE, gráfico parado & recarregue a página (F5) \\
+P-25 & dados ``pulando'' entre dois valores & duas placas no mesmo tópico: feche a outra aba do Wokwi (ou a placa real no plano B) \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Telegram}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{5.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Sintoma} & \textbf{Correção} \\
+\midrule
+P-26 & \cmd{Falta ...telegram.json} & configuração inicial (caixa do passo 6) \\
+P-27 & \cmd{recusou o token (401)} & copie o token de novo do @BotFather \\
+P-28 & \cmd{Nenhuma mensagem encontrada} & mande uma mensagem \textbf{nova} ao bot e rode de novo, sem \cmd{-SoTeste} \\
+P-29 & o teste chega, mas o impacto não & limite de 1 aviso a cada 30 s: espere e repita. Se não vier, reinicie o Node-RED (lê o token só ao iniciar) \\
+P-30 & não chega o aviso de OFFLINE & o Node-RED foi fechado antes da placa cair: pare o Wokwi primeiro (passo 9) \\
+\bottomrule
+\end{tabularx}
+
+
+% =====================================================================
+\clearpage
+\section*{Anexo A --- Cartão de comandos}
+\textbf{Janela 1} (fica aberta):
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\nodered\iniciar_node_red.ps1 -Perfil wokwi
+\end{ps}
+\textbf{Janela 2}:
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\nodered\configurar_telegram.ps1 -SoTeste
+D:\iot\ferramentas\venv\Scripts\python.exe .\testes\wokwi\verificar_conexao.py --limiar
+\end{ps}
+Serial do Wokwi: \cmd{ajuda}, \cmd{estado}, \cmd{limiar 3.0}, \cmd{teste}. Painel: \url{http://127.0.0.1:1880/dashboard}.
+
+\section*{Anexo B --- O perfil \texttt{wokwi} (só se precisar recriar)}
+\begin{ps}
+cd "D:\Projeto sistemas microprocessados"
+.\broker_local\criar_perfil_wokwi.ps1
+\end{ps}
+O script cria \cmd{D:\textbackslash iot\textbackslash segredos\textbackslash perfis\textbackslash wokwi} com o \cmd{perfil.json} (tópicos com
+o seu prefixo) e o \cmd{ca.crt} (as autoridades públicas que assinam o certificado do HiveMQ). Não há segredo: o usuário e
+a senha são fictícios, porque o broker público aceita qualquer um. O perfil ativo não muda.
+
+\textbf{Em outro PC}, o prefixo será outro: troque \cmd{ufabc-db33092c} pelo que o script mostrar.
+
+\clearpage
+\section*{Anexo C --- Tópicos}
+Todos com o prefixo \cmd{ufabc-db33092c/}.
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{l l l}
+\toprule
+\textbf{Tópico} & \textbf{Sentido} & \textbf{Exemplo} \\
+\midrule
+\cmd{sensor/eq01/accel/xyz} & placa $\to$ PC & linha 1 abaixo (10 por segundo) \\
+\cmd{sensor/eq01/alarme} (retido) & placa $\to$ PC & linha 2 abaixo \\
+\cmd{sensor/eq01/threshold/ack} (retido) & placa $\to$ PC & linha 3 abaixo \\
+\cmd{sensor/eq01/status} (retido) & placa $\to$ PC & \cmd{online} / \cmd{offline} (LWT) \\
+\cmd{config/eq01/threshold} (retido) & PC $\to$ placa & \cmd{2.5} (faixa: 1,2 a 8 g) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{lstlisting}[style=saida]
+1. {"ax":0.750,"ay":0.200,"az":1.000,"mag":1.266,"ts":1795560136494}
+2. {"estado":"ALARME","mag":4.29,"limiar":2.50,"n":1,"ts":1795560136494}
+3. {"limiar":2.50,"aceito":true,"ts":1795560136494}
+\end{lstlisting}
+
+\end{document}

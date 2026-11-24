@@ -20,8 +20,8 @@
   \item \textbf{Coletar dados reais} (6 capturas) para calibrar a detecção depois.
   \item \textbf{Respostas do professor} (painel, notificação, relatório).
 \end{enumerate}
-Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 4) e garanta os itens 1
-(sem painel) e 2. Não gaste o lab inteiro numa coisa só.
+Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 6) e garanta os itens 1
+e 2. Não gaste o lab inteiro numa coisa só.
 \end{tcolorbox}
 
 \section*{Cronograma}
@@ -35,7 +35,7 @@ Se algo travar por mais de 10 min, \textbf{pule para o plano B} (seção 4) e ga
 0:00--0:10 & 1. Montar o circuito & fios conferidos com a tabela; placa no USB \\
 0:10--0:20 & 2. Rede, broker e Node-RED & painel abre em \cmd{127.0.0.1:1880/dashboard} \\
 0:20--0:30 & 3. Gravar a placa & Serial mostra \cmd{[mqtt] conectado} \\
-0:30--0:55 & 4. Testes L-01 a L-10 & tabela da seção 5 preenchida \\
+0:30--0:55 & 4. Testes L-01 a L-11 & tabela da seção 4 preenchida \\
 0:55--1:25 & 5. Coleta de dados & 6 arquivos \cmd{lab\_*.csv} gravados \\
 1:25--1:40 & 6. Professor & respostas anotadas (pode ser durante as capturas) \\
 1:40--1:50 & folga / plano B & --- \\
@@ -49,7 +49,7 @@ Hotspot \cmd{FOGUETE2.0} (2,4 GHz, canal 11, WPA2) $\cdot$ \cmd{wifi.json} criad
 Kaspersky: rede \textbf{Confiável} + \cmd{mosquitto.exe} liberado $\cdot$ celular alcançou a porta 8883 $\cdot$
 IP do notebook no hotspot: \textbf{192.168.155.62} $\cdot$ firmware compilado com esse IP.\par\medskip
 \textbf{Na quarta, antes de sair:} \chk notebook e celular carregados \quad \chk \textbf{cabo USB de dados} \quad
-\chk carregador do notebook\par\smallskip
+\chk carregador do notebook \quad \chk Wokwi \textbf{parado}\par\smallskip
 \textbf{Na bancada, antes de tudo:} \chk \textbf{dados móveis do celular LIGADOS} (Telegram e relógio NTP) \quad
 \chk ponto de acesso \cmd{FOGUETE2.0} ligado \quad \chk notebook conectado a ele
 \end{projeto}
@@ -113,7 +113,10 @@ Esperado: \cmd{Opening ipv4 listen socket on port 8883}. Se o Kaspersky pergunta
 cd "D:\textbackslash Projeto sistemas microprocessados"\\
 .\textbackslash nodered\textbackslash iniciar\_node\_red.ps1
 \end{cmdbox}
-Espere \cmd{Connected to broker}. Navegador: \textbf{http://127.0.0.1:1880/dashboard}.
+Espere \cmd{Connected to broker}. Navegador: \textbf{http://127.0.0.1:1880/dashboard}.\par
+\chk Teste do Telegram (janela 3, na pasta do projeto):
+\cmd{.\textbackslash nodered\textbackslash configurar\_telegram.ps1 -SoTeste}
+$\to$ a mensagem chega no celular. Não chegou: confira os dados móveis.
 \end{passo}
 
 % =====================================================================
@@ -174,12 +177,15 @@ L-07 & slider em 4,0 & ``✔ placa aplicou 4,00 g''; batida média não dispara 
 L-08 & \textbf{desligar o hotspot} e bater & LED/buzzer funcionam; após cerca de 22 s painel OFFLINE & \\
 L-09 & religar o hotspot & reconecta; alarme sem rede chega ao histórico e Telegram & \\
 L-10 & digitar \cmd{estado} no Serial & \cmd{perdidas=0 erros\_i2c=0} & \\
+L-11 & esperar 30 s; batida; outra 10 s depois; esperar 30 s; terceira & Telegram: aviso; nada; aviso com ``(+1 impacto(s)\ldots)'' & \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 Depois do L-07, volte o slider para \textbf{2,5}. No L-08, o \emph{notebook} também sai do
-hotspot --- o painel volta junto quando a rede voltar.
+hotspot --- o painel volta junto quando a rede voltar, e o aviso ``Placa OFFLINE'' pode não chegar no Telegram.
+Avisos de impacto: \textbf{no máximo 1 a cada 30 s} (espere entre as batidas). Se no L-09 a placa não
+reconectar, veja se o IP do notebook mudou (2.1); se mudou, reinicie o broker e regrave.
 
 % =====================================================================
 \section{Coleta de dados (0:55--1:25)}
@@ -236,8 +242,13 @@ Telegram não chega / \cmd{relogio=millis} & o hotspot tem internet (dados móve
 \end{cmdbox}
 A placa sai para a internet (conexão de saída: o firewall não barra). Veja no \textbf{MQTT Explorer}:
 \cmd{broker.hivemq.com:1883}, sem TLS, assinando \textbf{só} \cmd{ufabc-db33092c/\#}. Alarme local,
-histerese e coleta de dados funcionam igual; painel e Telegram ficam fora.
-\textbf{Depois do lab}: \cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1} (volta ao normal).
+histerese e coleta de dados funcionam igual.
+\textbf{Painel e Telegram:} na janela 2, Ctrl+C e:
+\begin{cmdbox}
+.\textbackslash nodered\textbackslash iniciar\_node\_red.ps1 -Perfil wokwi
+\end{cmdbox}
+Espere \cmd{Connected to broker} (cerca de 20 s). A simulação do Wokwi tem que estar \textbf{parada} (mesmos tópicos).\par
+\textbf{Depois do lab}: \cmd{.\textbackslash broker\_local\textbackslash gerar\_config.ps1} e \cmd{iniciar\_node\_red.ps1} sem \cmd{-Perfil}.
 \end{tcolorbox}
 
 % =====================================================================
@@ -251,7 +262,7 @@ Credenciais da turma: a decisão de 21/11 é seguir com o broker próprio; só a
 
 \begin{cmdbox}
 git add docs/dados testes/lab\\
-git commit -m "Lab 25/11: testes L-01 a L-10 e dados reais"\\
+git commit -m "Lab 25/11: testes L-01 a L-11 e dados reais"\\
 git push
 \end{cmdbox}
 Ctrl+C nas janelas do broker e do Node-RED. Desmontar e devolver as peças da bancada.

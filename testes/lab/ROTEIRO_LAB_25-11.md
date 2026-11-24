@@ -40,11 +40,48 @@
 
 ---
 
+## A2. Ensaio opcional em casa: Wokwi + painel + Telegram (~15 min, sem placa)
+
+Guia completo, com a verificação da conexão e os problemas comuns: `docs/guia_teste_wokwi.pdf` (aqui está o resumo; WP-08 a WP-10 só estão no guia).
+
+O perfil `wokwi` (`D:\iot\segredos\perfis\wokwi`) liga o Node-RED ao **mesmo broker público** do Wokwi (`broker.hivemq.com`, com TLS na porta 8883). O perfil ativo continua sendo o `local`. **Não** é preciso subir o broker local para este teste.
+
+1. [ ] **Painel:** num terminal:
+   ```
+   cd "D:\Projeto sistemas microprocessados"
+   .\nodered\iniciar_node_red.ps1 -Perfil wokwi
+   ```
+   Espere `Connected to broker: ...@mqtts://broker.hivemq.com:8883` (~20 s). Abra **http://127.0.0.1:1880/dashboard**.
+2. [ ] **Telegram:** em outro terminal:
+   ```
+   cd "D:\Projeto sistemas microprocessados"
+   .\nodered\configurar_telegram.ps1 -SoTeste
+   ```
+   A mensagem de teste chega no celular.
+3. [ ] **Wokwi:** abra o projeto salvo (arquivos em `wokwi\projeto`) e clique em ▶. Espere `[mqtt] conectado` no Serial. Deixe a aba **visível**: pausada ou em segundo plano por mais de ~22 s, a placa cai (LWT).
+   - Se você rodar o `preparar_wokwi.ps1`, rode depois `.\broker_local\gerar_config.ps1`; senão o `config.h` do firmware fica no modo Wokwi.
+
+| # | Fazer | Esperado | Obtido | OK |
+|---|---|---|---|---|
+| WP-01 | ▶ no Wokwi | painel "Placa ONLINE"; gráfico se mexendo | | [ ] |
+| WP-02 | mover os controles do MPU6050 | Ax, Ay, Az e o medidor acompanham | | [ ] |
+| WP-03 | Serial do Wokwi: `teste` + Enter | cartão vermelho ~3 s, linha no histórico, "⚠️ Impacto detectado" no Telegram | | [ ] |
+| WP-04 | slider do painel em 4,0 | "⏳ pedido…" → "✔ placa aplicou 4,00 g"; no Serial `limiar 4.00 g aplicado` | | [ ] |
+| WP-05 | voltar o slider para 2,5 | "✔ placa aplicou 2,50 g" | | [ ] |
+| WP-06 | esperar 30 s desde o WP-03; `teste`; esperar `rearmado`; `teste` de novo (menos de 30 s depois) | 2 alarmes no painel, **1** aviso no Telegram | | [ ] |
+| WP-07 | esperar 30 s e `teste` | aviso com "(+1 impacto(s)…)" | | [ ] |
+| WP-11 | parar a simulação (■) | em até ~22 s: painel OFFLINE e "📴 Placa OFFLINE" no Telegram | | [ ] |
+
+No fim: `Ctrl+C` no Node-RED e **Wokwi parado**. O histórico do painel guarda estes eventos (é o mesmo arquivo do perfil `local`).
+
+---
+
 ## B. Antes de sair de casa (quarta de manhã)
 
 - [ ] Notebook e celular **carregados**; carregador do notebook na mochila.
 - [ ] **Cabo USB de dados** (um que já tenha transferido arquivos; cabo só de carga não grava a placa).
 - [ ] Este roteiro aberto no notebook ou no celular.
+- [ ] Simulação do Wokwi **parada** (no plano B, ela usaria os mesmos tópicos da placa).
 
 ---
 
@@ -86,6 +123,7 @@
    ```
    Esperado: `Server now running at http://127.0.0.1:1880/` e `Connected to broker`.
 7. [ ] No navegador: **http://127.0.0.1:1880/dashboard** → "Placa OFFLINE" (normal: a placa ainda não foi gravada).
+   - **Confira o Telegram antes da placa.** Em outro terminal, na pasta do projeto: `.\nodered\configurar_telegram.ps1 -SoTeste` → a mensagem de teste tem que chegar no celular. Não chegou: confira os dados móveis.
 
 ### C4. Montagem e gravação da placa (~10 min) — Janela 3
 
@@ -142,12 +180,16 @@
 | L-02 | Rede | esperar ~10 s | `[wifi] conectado, IP 192.168.155.x`; `[mqtt] conectado; status=online` | | [ ] |
 | L-03 | Broker | olhar a Janela 1 | `New client connected from 192.168.155.x ... u'esp32'` | | [ ] |
 | L-04 | Painel | inclinar a placa devagar | "Placa ONLINE"; gráfico se mexendo | | [ ] |
-| L-05 | Alarme | batida forte na bancada / na placa | LED vermelho + buzzer (se montados); painel vermelho; linha no histórico; Telegram no celular | | [ ] |
+| L-05 | Alarme | batida forte na bancada / na placa | LED vermelho + buzzer (se montados); painel vermelho; linha no histórico; Telegram no celular (limite de 1 aviso de impacto a cada 30 s: **espere 30 s entre as batidas**) | | [ ] |
 | L-06 | Histerese | sacudir a placa sem parar por ~3 s | **um** alarme, não vários | | [ ] |
 | L-07 | Limiar | slider do painel em 4,0 | `[alarme] limiar 4.00 g aplicado`; "✔ placa aplicou"; batida média já não dispara. **Volte para 2,5** depois | | [ ] |
 | L-08 | Queda de rede | desligar o ponto de acesso do celular e bater | LED e buzzer **funcionam**; depois de ~22 s o painel mostra OFFLINE (LWT) | | [ ] |
 | L-09 | Volta da rede | religar o ponto de acesso (o notebook também caiu: confira que ele reconectou ao `FOGUETE2.0`) | reconecta sozinha; o alarme ocorrido sem rede aparece no histórico e no Telegram | | [ ] |
 | L-10 | Diagnóstico | digitar `estado` + Enter no Monitor | `perdidas=0 erros_i2c=0` e `wifi=ok mqtt=ok relogio=NTP` | | [ ] |
+| L-11 | Limite do Telegram | esperar 30 s; batida; ~10 s depois outra; esperar 30 s; terceira batida | 1ª: aviso. 2ª: alarme no painel, **sem** aviso. 3ª: aviso com "(+1 impacto(s)…)" | | [ ] |
+
+> **L-08:** o notebook também fica sem internet, então o "📴 Placa OFFLINE" aparece no painel, mas pode **não** chegar no Telegram.
+> **L-09:** se a placa não reconectar, veja se o IP do notebook mudou (`preparar_rede.ps1`). Se mudou, reinicie o broker e grave de novo.
 
 **Se algo der errado:**
 
@@ -198,8 +240,14 @@ Sintoma: `[mqtt] falhou, estado = -2` repetindo, com `[wifi] conectado`.
    - A placa sai do hotspot para a internet, e a conexão é de saída: o firewall não barra.
    - Acompanhe pelo **MQTT Explorer** em `broker.hivemq.com:1883`, assinando só `ufabc-db33092c/#`.
    - Alarme local, histerese e coleta de dados (seção E) funcionam igual.
-   - O painel do Node-RED e o Telegram ficam fora (eles usam o broker com TLS).
-3. Depois do lab, volte para o modo normal: `.\broker_local\gerar_config.ps1` (sem `-Publico`).
+3. **Painel e Telegram no plano B:** na Janela 2, `Ctrl+C` e depois:
+   ```
+   .\nodered\iniciar_node_red.ps1 -Perfil wokwi
+   ```
+   - O Node-RED vai ao mesmo broker público, com TLS: espere `Connected to broker ... broker.hivemq.com:8883` (~20 s).
+   - A simulação do Wokwi tem que estar **parada**: ela publica nos mesmos tópicos.
+   - No broker público qualquer um pode ler e publicar: use só em emergência.
+4. Depois do lab, volte para o modo normal: `.\broker_local\gerar_config.ps1` (sem `-Publico`) e `.\nodered\iniciar_node_red.ps1` (sem `-Perfil`).
 
 ---
 

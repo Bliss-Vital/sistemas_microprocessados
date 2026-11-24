@@ -86,16 +86,18 @@ conferir o servidor), então não é problema ele estar no firmware.
 \end{center}
 
 \subsection*{O modo Wokwi do gerador}
-\lstinputlisting[language={},firstline=20,lastline=36,firstnumber=20]{\GER}
+\lstinputlisting[language={},firstline=30,lastline=51,firstnumber=30]{\GER}
 
 \begin{itemize}
   \item \textbf{Prefixo aleatório} (ex.: \cmd{ufabc-db33092c}), criado uma vez e guardado: num
         broker público qualquer um vê os tópicos, então eles precisam ser únicos.
   \item \textbf{Usuário e senha vazios} e Wi-Fi \cmd{Wokwi-GUEST} (a rede virtual do simulador).
+  \item \textbf{\cmd{-Publico}} (plano B da placa real): mesmos tópicos e mesmo broker público, mas com o Wi-Fi
+        do \cmd{wifi.json} (função \cmd{LerWifi}, linhas 23--28). Serve se o firewall do notebook barrar a placa.
 \end{itemize}
 
 \subsection*{O modo placa real}
-\lstinputlisting[language={},firstline=37,lastline=55,firstnumber=37]{\GER}
+\lstinputlisting[language={},firstline=52,lastline=64,firstnumber=52]{\GER}
 
 \begin{itemize}
   \item Usa o usuário \cmd{esp32} do perfil (cada papel tem o seu; veja o PDF \emph{Broker seguro}).
@@ -105,7 +107,7 @@ conferir o servidor), então não é problema ele estar no firmware.
 \end{itemize}
 
 \subsection*{Escapar texto para C}
-\lstinputlisting[language={},firstline=18,lastline=18,firstnumber=18]{\GER}
+\lstinputlisting[language={},firstline=21,lastline=21,firstnumber=21]{\GER}
 
 Se uma senha tiver \cmd{"} ou \cmd{\textbackslash}, colada direto quebraria o código C. A
 função \cmd{C} acrescenta a barra antes desses caracteres.

@@ -330,6 +330,10 @@ static bool conectarMqtt() {
   return true;
 }
 
+static void pedirHora() {                  // (re)inicia o SNTP; resposta em alguns segundos
+  configTime(-3 * 3600, 0, "pool.ntp.org", "a.st1.ntp.br");   // UTC-3
+}
+
 static void tarefaMqtt(void*) {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
@@ -355,6 +359,7 @@ static void tarefaMqtt(void*) {
   mqtt.setSocketTimeout(5);
 
   bool ntpPedido = false;
+  bool jaConectou = false;
   bool wifiAnterior = false;
   uint32_t proximaTentativa = 0, backoff = BACKOFF_MIN_MS;
 
@@ -367,12 +372,18 @@ static void tarefaMqtt(void*) {
       wifiAnterior = wifi;
     }
     if (wifi && !ntpPedido) {
-      configTime(-3 * 3600, 0, "pool.ntp.org", "a.st1.ntp.br");   // UTC-3
+      pedirHora();
       ntpPedido = true;
     }
 
     if (wifi && !mqtt.connected() && (int32_t)(millis() - proximaTentativa) >= 0) {
-      if (conectarMqtt()) backoff = BACKOFF_MIN_MS;
+      if (conectarMqtt()) {
+        backoff = BACKOFF_MIN_MS;
+        // Reconexao: acerta o relogio de novo. O SNTP so repete sozinho a cada
+        // 1 h, e no Wokwi o relogio para enquanto a simulacao esta pausada.
+        if (jaConectou) pedirHora();
+        jaConectou = true;
+      }
       else backoff = min(backoff * 2, BACKOFF_MAX_MS);   // espaca as tentativas
       proximaTentativa = millis() + backoff;
     }

@@ -115,7 +115,7 @@ histórico ocupando a linha inteira (12).
 % =====================================================================
 \section{Bloco 1 --- dados: gráfico, medidor e latência}
 
-\codigojs{\FLX}{88}{117}
+\codigojs{\FLX}{88}{123}
 
 \begin{itemize}
   \item Confere se a mensagem é válida antes de usar (\cmd{typeof d.mag !== "number"}): uma
@@ -125,29 +125,35 @@ histórico ocupando a linha inteira (12).
         60 s são descartados.
   \item \textbf{Latência} = hora de chegada $-$ \cmd{ts} da placa, média das últimas 10. Só é
         calculada quando o \cmd{ts} é hora de verdade (NTP), ou seja, maior que $10^{12}$ ms.
+  \item A conta usa \textbf{dois relógios} (PC e placa). Se um deles estiver errado, o erro entra inteiro na
+        latência. Por isso, acima de 2 s ou negativa, o painel escreve ``(conferir relógios)'': o provável é
+        relógio errado, e não rede lenta. Com a placa real, confira a hora do PC (\emph{Sincronizar agora}).
   \item \cmd{node.status(...)}: o texto embaixo do nó no editor --- ótimo para depurar.
 \end{itemize}
 
 % =====================================================================
 \section{Bloco 2 --- placa online/offline (LWT)}
 
-\codigojs{\FLX}{152}{165}
+\codigojs{\FLX}{158}{173}
 
 A saída 2 só manda algo quando o estado \textbf{muda} (online $\to$ offline ou o contrário): é
 o aviso para o Telegram. Se o Node-RED acabou de iniciar, a primeira mensagem não gera aviso.
+A saída 3 vai para o texto da latência: ``---'' com a placa offline e ``medindo\ldots'' quando ela volta. As
+medidas guardadas são descartadas, para não misturar as de antes e as de depois da queda.
 
 \subsection*{O cartão (template Vue)}
-\codigojs{\FLX}{169}{193}
+\codigojs{\FLX}{177}{202}
 
 O \cmd{ui-template} aceita um componente \textbf{Vue}: HTML com variáveis
 (\cmd{\{\{ titulo \}\}}), propriedades calculadas (\cmd{computed}) e estilo. Quando chega uma
 mensagem, \cmd{this.msg} muda e o Vue redesenha o cartão sozinho --- cinza (sem notícia),
-verde (online) ou cinza-escuro (offline).
+verde (online) ou cinza-escuro (offline). O \cmd{height: 100\%} com \cmd{flex} faz o cartão ocupar o espaço
+reservado para ele e centraliza o texto (a altura, em linhas, é o \cmd{height} do nó).
 
 % =====================================================================
 \section{Bloco 3 --- alarme e histórico}
 
-\codigojs{\FLX}{204}{247}
+\codigojs{\FLX}{213}{256}
 
 \begin{enumerate}
   \item \textbf{Hora}: a da placa se o NTP já sincronizou; senão, a de chegada. Nesse caso a
@@ -162,7 +168,7 @@ verde (online) ou cinza-escuro (offline).
 \end{enumerate}
 
 \subsection*{O cartão do alarme}
-\codigojs{\FLX}{252}{281}
+\codigojs{\FLX}{261}{291}
 
 \subsection*{Ao iniciar o Node-RED}
 Um nó \cmd{inject} com \cmd{once=True} dispara 2 s depois de iniciar e manda o histórico
@@ -172,7 +178,7 @@ guardado para a tabela --- assim ele aparece mesmo antes de chegar qualquer alar
 \section{Bloco 4 --- limiar: pedido e confirmação}
 
 \subsection*{Pedido (slider $\to$ MQTT)}
-\codigojs{\FLX}{315}{327}
+\codigojs{\FLX}{325}{337}
 
 \begin{itemize}
   \item O slider só envia quando você \textbf{solta} (\cmd{outs="end"}): arrastar não gera uma
@@ -184,7 +190,7 @@ guardado para a tabela --- assim ele aparece mesmo antes de chegar qualquer alar
 \end{itemize}
 
 \subsection*{Confirmação (ack da placa)}
-\codigojs{\FLX}{337}{351}
+\codigojs{\FLX}{347}{361}
 
 Além do texto, a resposta atualiza as \textbf{faixas do medidor}: amarelo a partir do ponto de
 rearme ($L - H$) e vermelho a partir do limiar $L$. A histerese usada é a mesma regra da
@@ -193,7 +199,7 @@ rearme ($L - H$) e vermelho a partir do limiar $L$. A histerese usada é a mesma
 % =====================================================================
 \section{Bloco 5 --- Telegram}
 
-\codigojs{\FLX}{369}{398}
+\codigojs{\FLX}{379}{408}
 
 Detalhes no PDF \cmd{20\_telegram}. Em resumo: o \emph{chat ID} vem de
 \cmd{env.get("TELEGRAM\_CHAT")}; avisos de impacto têm limite de 1 a cada 30 s (os
