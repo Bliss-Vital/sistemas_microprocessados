@@ -12,7 +12,7 @@ ser removido no fim sem deixar o PC poluído.
 
 | Programa | Local | Observação |
 |---|---|---|
-| Arduino IDE 2 | `C:\Program Files\Arduino IDE` | já instalado |
+| Arduino IDE 2 | `C:\Users\lucas\AppData\Local\Programs\Arduino IDE` | já instalado |
 | Core ESP32 3.3.10 (Arduino) | `C:\Users\lucas\AppData\Local\Arduino15\packages\esp32` | já instalado |
 | Node.js v24.18.0 | `C:\Program Files\nodejs` | já instalado |
 | Python 3.14.2 | `C:\Users\lucas\AppData\Local\Python` | já instalado |
@@ -69,6 +69,7 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 | 4 | 22/11 | Perfil da rede do hotspot **`FOGUETE2.0 2`** mudado de Public para **Private** (ensaio do lab 25/11) | `Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public` (admin, conectado ao hotspot) |
 | 5 | 22/11 | **Kaspersky → Firewall → Redes:** rede `FOGUETE2.0` marcada como **Confiável** | Kaspersky → Configurações → Proteção → Firewall → Redes → `FOGUETE2.0` → voltar para *Rede pública* |
 | 6 | 22/11 | **Kaspersky → Firewall → Regras de aplicativos:** `D:\iot\ferramentas\mosquitto\mosquitto.exe` liberado para conexões (aplicativos permitidos) | Kaspersky → Firewall → Regras de aplicativos → `mosquitto.exe` → remover a regra (ou some ao desinstalar o Mosquitto, item B1) |
+| 7 | 24/11 | **Kaspersky → Exclusões (três arquivos):** `D:\iot\ferramentas\mosquitto\mosquitto_sub.exe`, `D:\iot\ferramentas\mosquitto\mosquitto_pub.exe` e `D:\iot\ferramentas\mqtt-explorer\MQTT-Explorer-0.3.5.exe`. Motivo: em 24/11, 19:59, o Kaspersky os pôs em quarentena como `PDM:Trojan.Win32.Generic` (detecção por comportamento, provável falso positivo). Restaurados no mesmo dia. Conferência: o instalador do Mosquitto tem o mesmo SHA-256 do catálogo winget (`034017c8…b9e7c8`); o MQTT Explorer é idêntico, byte a byte, ao do GitHub do autor (SHA-256 `f155b7e96d0d5c666b1a446e56ae22859276149d61cd981049099bf0a1114886`). | Kaspersky → Configurações → Ameaças e exclusões → Gerenciar exclusões → remover as três entradas (elas **não** somem ao apagar os arquivos) |
 
 <!-- Exemplos esperados nas próximas fases:
 | 1 | | Regra de firewall "Mosquitto 1883 (aula)" | Remove-NetFirewallRule -DisplayName "Mosquitto 1883 (aula)"  (admin) |
