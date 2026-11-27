@@ -63,6 +63,12 @@ constexpr int PINO_LED_REDE   = 2;    // LED azul da placa: MQTT conectado
 #ifndef BUZZER_PASSIVO
 #define BUZZER_PASSIVO 1
 #endif
+// Nivel que LIGA o buzzer. 27/11: o buzzer da equipe e um MODULO (placa com
+// transistor) que aciona com 0 -> BUZZER_LIGA_EM_0 1 (saida invertida:
+// desligado = nivel 1). Buzzer ligado direto no pino: 0.
+#ifndef BUZZER_LIGA_EM_0
+#define BUZZER_LIGA_EM_0 1
+#endif
 constexpr uint32_t FREQ_BUZZER = 2700;   // Hz, so para o passivo
 
 // ---- Tempos ---------------------------------------------------------
@@ -202,7 +208,7 @@ static void buzzer(bool ligado) {
   atual = ligado;
   ledcWriteTone(PINO_BUZZER, ligado ? FREQ_BUZZER : 0);
 #else
-  digitalWrite(PINO_BUZZER, ligado ? HIGH : LOW);
+  digitalWrite(PINO_BUZZER, (ligado != (bool)BUZZER_LIGA_EM_0) ? HIGH : LOW);
 #endif
 }
 
@@ -559,6 +565,11 @@ static void tarefaMqtt(void*) {
 // setup / loop
 // =====================================================================
 void setup() {
+#if BUZZER_LIGA_EM_0
+  // Primeira coisa: buzzer em nivel 1 (desligado), para o modulo nao apitar na partida
+  pinMode(PINO_BUZZER, OUTPUT);
+  digitalWrite(PINO_BUZZER, HIGH);
+#endif
   Serial.begin(115200);
   delay(300);
   Serial.println("\n=== Alarme de impacto IoT - ESP32 DevKit V1 ===");
@@ -574,6 +585,10 @@ void setup() {
   pinMode(PINO_BOTAO, INPUT_PULLUP);
 #if BUZZER_PASSIVO
   ledcAttach(PINO_BUZZER, FREQ_BUZZER, 8);
+#if BUZZER_LIGA_EM_0
+  ledcOutputInvert(PINO_BUZZER, true);    // modulo aciona com 0: PWM parado = nivel 1
+#endif
+  ledcWriteTone(PINO_BUZZER, 0);          // comeca desligado
 #else
   pinMode(PINO_BUZZER, OUTPUT);
 #endif

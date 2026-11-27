@@ -109,7 +109,7 @@ O alarme é publicado só na mudança de estado.
 | MPU INT *(opcional)* | 19 | interrupção de movimento, extensão |
 | LED vermelho | **4** (D4) | via 220–330 Ω até o GND *(27/11: era 26; trocado para a montagem da equipe)* |
 | LED verde *(opc.)* | 27 | via 220 Ω — aceso = sistema armado. *(27/11: **não** usar o D35: GPIO 34–39 só servem de entrada)* |
-| Buzzer | **5** (D5) | buzzer **passivo** ligado direto: + no D5, − no GND, tom de 2,7 kHz por PWM (`BUZZER_PASSIVO 1`) *(27/11: era 25, ativo, com transistor NPN)* |
+| Buzzer | **5** (D5) | **módulo de buzzer que aciona com 0**: sinal no D5; tom de 2,7 kHz por PWM com saída invertida (`BUZZER_PASSIVO 1` + `BUZZER_LIGA_EM_0 1`), em repouso o D5 fica em 1 *(27/11: era 25, ativo, com transistor NPN; depois "passivo direto", que deixava o módulo apitando fora do alarme)* |
 | Botão *(opc.)* | 33 | `INPUT_PULLUP` (tem pull-up interno) |
 | LED azul da placa | 2 | já vem soldado; usar como "Wi-Fi/MQTT conectado" |
 | GY-521 VCC / GND | 3V3 / GND | o GY-521 tem regulador, aceita 3,3 V |
