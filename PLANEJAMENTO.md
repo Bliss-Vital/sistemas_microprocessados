@@ -58,7 +58,7 @@ sobre o firmware e a arquitetura.
 | Arquitetura | FreeRTOS: sensor e alarme no núcleo 1, MQTT no núcleo 0 | Pedido no Projeto 2. O handshake TLS bloqueia ~1–2 s e não pode atrasar a detecção. |
 | Dashboard | **Node-RED Dashboard 2.0** (`@flowfuse/node-red-dashboard`) | O pacote antigo `node-red-dashboard` está descontinuado; o manual da VPS (§10.4) usa o 2.0. *Confirmar com o professor.* |
 | Notificação | Telegram (bot próprio) + e-mail opcional | Telegram é instantâneo e grátis |
-| Relatório e slides | LaTeX: relatório em `abntex2` ou `article`; slides em `beamer` | Formato livre, desde que em LaTeX. TeX Live 2026 já está em `D:\texlive`. |
+| Relatório e slides | LaTeX: relatórios no **formato da revista HardwareX** (classe `elsarticle`, modelo em `docs/relatorio/modelo_hardwarex.tex`); slides em `beamer` | Pedido em 27/11: os relatórios seguem o modelo de artigo da HardwareX (Elsevier, versão 2 de 06/2021, doi:10.5281/zenodo.5078227). Compilar com `docs\relatorio\compilar.ps1` (MiKTeX deste PC). |
 | Pasta de segredos | `D:\iot\segredos\` (fora do projeto e do OneDrive) | Adaptação do `C:\iot\segredos` dos manuais, porque o C: está cheio |
 
 ---
@@ -105,9 +105,9 @@ O alarme é publicado só na mudança de estado.
 | I2C SDA (GY-521) | 21 | padrão do `Wire` no ESP32 clássico |
 | I2C SCL (GY-521) | 22 | idem |
 | MPU INT *(opcional)* | 19 | interrupção de movimento, extensão |
-| LED vermelho | 26 | via 220 Ω |
-| LED verde *(opc.)* | 27 | via 220 Ω |
-| Buzzer | 25 | via transistor NPN (base com 1 kΩ) |
+| LED vermelho | **4** (D4) | via 220–330 Ω até o GND *(27/11: era 26; trocado para a montagem da equipe)* |
+| LED verde *(opc.)* | 27 | via 220 Ω — aceso = sistema armado. *(27/11: **não** usar o D35: GPIO 34–39 só servem de entrada)* |
+| Buzzer | **5** (D5) | buzzer **passivo** ligado direto: + no D5, − no GND, tom de 2,7 kHz por PWM (`BUZZER_PASSIVO 1`) *(27/11: era 25, ativo, com transistor NPN)* |
 | Botão *(opc.)* | 33 | `INPUT_PULLUP` (tem pull-up interno) |
 | LED azul da placa | 2 | já vem soldado; usar como "Wi-Fi/MQTT conectado" |
 | GY-521 VCC / GND | 3V3 / GND | o GY-521 tem regulador, aceita 3,3 V |
@@ -277,7 +277,8 @@ Registrar **cada teste em tabela** (o que foi feito, o que se esperava, o que ac
 
 ### Fase 7 — Documentação em LaTeX (começa em 28/11, termina 10/12)
 **Relatório** (`docs/relatorio/`)
-- [ ] Estrutura: introdução e objetivo · arquitetura · hardware (esquema, pinos) · firmware (tarefas, filtros, máquina de estados, contrato de tópicos) · broker e segurança (TLS, ACL, LWT, retenção) · Node-RED (fluxo, dashboard, notificação) · testes e resultados (calibração, latência, robustez) · conclusões · referências (manuais do professor, datasheet do MPU6050, especificação MQTT 3.1.1)
+- [x] Modelo no formato HardwareX: `docs/relatorio/modelo_hardwarex.tex` (+ `hardwarex.tex`, `referencias.bib`, `compilar.ps1`). Copiar para `relatorio_parte3.tex` / `relatorio_final.tex`.
+- [ ] Estrutura HardwareX (todas as seções obrigatórias): resumo (≤ 200 palavras) e 3–6 palavras-chave · tabela de especificações · hardware em contexto · descrição do hardware (arquitetura, firmware, broker e segurança, Node-RED) · arquivos de projeto · lista de materiais com custos · instruções de montagem (esquema, pinos) · instruções de operação · validação e caracterização (calibração, latência, robustez) · declarações éticas · CRediT · agradecimentos · referências (manuais do professor, datasheet do MPU6050, especificação MQTT 3.1.1)
 - [ ] Figuras: diagrama de blocos (TikZ), máquina de estados (TikZ), esquema elétrico, prints do dashboard, gráficos `pgfplots` com dados reais
 - [ ] Trechos de código com `listings`/`minted`
 

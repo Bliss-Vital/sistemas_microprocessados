@@ -21,7 +21,7 @@
     [ "imu:SDA", "esp:D21", "green", [] ],
     [ "imu:SCL", "esp:D22", "blue", [] ],
 
-    [ "esp:D26", "r1:1", "orange", [] ],
+    [ "esp:D4", "r1:1", "orange", [] ],
     [ "r1:2", "ledVermelho:A", "orange", [] ],
     [ "ledVermelho:C", "esp:GND.1", "black", [] ],
 
@@ -29,7 +29,7 @@
     [ "r2:2", "ledVerde:A", "green", [] ],
     [ "ledVerde:C", "esp:GND.1", "black", [] ],
 
-    [ "esp:D25", "buzzer:2", "purple", [] ],
+    [ "esp:D5", "buzzer:2", "purple", [] ],
     [ "buzzer:1", "esp:GND.1", "black", [] ],
 
     [ "esp:D33", "botao:1.l", "gray", [] ],

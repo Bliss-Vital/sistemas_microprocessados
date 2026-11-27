@@ -1,0 +1,116 @@
+% =====================================================================
+% lista_tarefas.tex - resumo do que falta fazer no projeto (27/11/2026)
+% Compilar a partir de docs/:  pdflatex lista_tarefas.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\newcommand{\cabecalho}{O que falta fazer}
+\input{estudo/estilo}
+
+\newcommand{\caixa}{\ding{113}}   % quadrado vazio
+\newcommand{\feito}{\textcolor{verde}{\ding{51}}}
+\newlist{tarefas}{itemize}{1}
+\setlist[tarefas]{label=\caixa,leftmargin=1.6em,itemsep=1pt}
+\newcommand{\etapa}[3]{%
+  \subsection*{\textcolor{azul}{Etapa #1 --- #2}\hfill{\normalsize\color{cinza}#3}}}
+
+\begin{document}
+
+\capa{O que falta fazer}{Sistema IoT de Alarme de Impacto}{Situação em sexta, 27/11/2026 --- os componentes chegam hoje}
+
+\section*{Calendário}
+\begin{tabularx}{\linewidth}{@{}l X r@{}}
+\toprule
+\textbf{Data} & \textbf{Evento} & \textbf{Peso} \\
+\midrule
+27/11 $\rightarrow$ 01/12 & Montar e testar o hardware próprio (Etapas 2 e 3) & --- \\
+Qua 02/12 · 19h & Lab: Projeto 4 --- robustez e vídeo (Etapa 4) & --- \\
+\textbf{Sex 04/12 · 21h} & \textbf{Checkpoint} com o professor (Etapa 5) & --- \\
+05 $\rightarrow$ 08/12 & Ajustes e ensaio (Etapa 6) & --- \\
+\textbf{Qua 09/12 · 19h} & \textbf{Demonstração ao vivo} (Etapa 7) & \textbf{15\%} \\
+\textbf{Sex 11/12 · 21h} & \textbf{Apresentação Beamer + relatório} (Etapa 8) & \textbf{10\%} \\
+\bottomrule
+\end{tabularx}
+
+\begin{viu}[Já está pronto (tudo no PC, sem a placa)]
+\feito\ Broker local seguro (TLS, login, ACL) \quad
+\feito\ Firmware v1 (FreeRTOS, MPU6050, detecção com histerese, MQTT) \quad
+\feito\ Simulação no Wokwi \quad
+\feito\ Simulador Python \quad
+\feito\ Painel Node-RED \quad
+\feito\ Telegram \quad
+\feito\ Rede do hotspot e firewall ensaiados para o lab
+\end{viu}
+
+\section*{Etapas}
+
+\etapa{1}{Fechar o lab de 25/11 e as pendências}{agora}
+\begin{tarefas}
+  \item Registrar o que aconteceu no lab (gravou na placa? o sensor leu? o MQTT conectou?)
+  \item Guardar os CSVs coletados (repouso, batidas leves, médias e fortes), se houver
+  \item Definir o nome da equipe usado nos tópicos (hoje provisório: \cmd{eq01})
+  \item Perguntar ao professor: ramo de tópicos, credenciais do broker da turma, Dashboard 1 ou 2.0, Telegram ou e-mail, formato do relatório
+\end{tarefas}
+
+\etapa{2}{Montar o circuito}{27/11 $\rightarrow$ 29/11}
+\begin{tarefas}
+  \item Ligar na protoboard: GY-521 (SDA 21, SCL 22), LED (26), buzzer com transistor (25)
+  \item Tirar foto do circuito e fazer o esquema elétrico (para o relatório)
+\end{tarefas}
+
+\etapa{3}{Testar o hardware por camadas e calibrar}{até 01/12}
+\begin{tarefas}
+  \item Camadas: sensor responde $\rightarrow$ $\approx$ 1 g parado $\rightarrow$ LED/buzzer $\rightarrow$ Wi-Fi $\rightarrow$ MQTT $\rightarrow$ tudo junto
+  \item Coletar dados e escolher limiar, N, histerese e espera \textbf{com base nos dados}
+  \item Prova: 20 batidas = 20 alarmes; 5 min parado = 0 falsos alarmes
+\end{tarefas}
+
+\etapa{4}{Testes de robustez e vídeo}{lab 02/12 + casa}
+\begin{tarefas}
+  \item Derrubar o Wi-Fi e o broker: alarme local continua e o sistema se recupera sozinho
+  \item Resetar a placa e reiniciar o Node-RED: limiar e histórico se mantêm
+  \item Medir a latência; deixar 1 h ligado sem travar
+  \item Ensaiar o plano B (broker no notebook) em menos de 5 min
+  \item Gravar o vídeo de 1--3 min do sistema funcionando
+\end{tarefas}
+
+\etapa{5}{Checkpoint}{sex 04/12}
+\begin{tarefas}
+  \item Preparar 3--5 slides (arquitetura, estado atual, pendências)
+  \item Mostrar uma demonstração curta e anotar os ajustes pedidos
+\end{tarefas}
+
+\etapa{6}{Ajustes e ensaio da demonstração}{05 $\rightarrow$ 08/12}
+\begin{tarefas}
+  \item Aplicar os ajustes do checkpoint
+  \item Escrever o roteiro da demo e ensaiar 2 vezes do zero, cronometrando
+  \item Montar o kit da bancada (placa, cabos e sensor reserva, hotspot, notebook pronto)
+  \item Estudar as respostas para as perguntas prováveis da banca
+\end{tarefas}
+
+\etapa{7}{Demonstração ao vivo}{qua 09/12 --- 15\%}
+\begin{tarefas}
+  \item Mostrar na ordem: leitura do sensor $\rightarrow$ filtragem $\rightarrow$ detecção com histerese $\rightarrow$ MQTT $\rightarrow$ painel $\rightarrow$ Telegram $\rightarrow$ queda de rede
+  \item Responder às perguntas sobre firmware e arquitetura
+\end{tarefas}
+
+\etapa{8}{Relatório e apresentação em LaTeX}{começa já, entrega 11/12 --- 10\%}
+\begin{tarefas}
+  \item Relatório: arquitetura, hardware, firmware, broker e segurança, Node-RED, testes, conclusões
+  \item Figuras: diagrama de blocos, máquina de estados, esquema, prints, gráficos com dados reais
+  \item Slides Beamer (12--15) e ensaio cronometrado
+  \item Conferir que nenhuma senha aparece nos documentos nem no repositório
+\end{tarefas}
+
+\etapa{9}{Encerramento}{depois de 11/12}
+\begin{tarefas}
+  \item Entregar os arquivos pedidos (PDFs, código, vídeo)
+  \item Trocar as senhas, desfazer as mudanças de rede e firewall e desinstalar as ferramentas
+\end{tarefas}
+
+\vfill
+\begin{projeto}[Como usar esta lista]
+Peça \textit{``me explica a Etapa N''} para ver o passo a passo, o motivo e os comandos de cada uma.
+O detalhamento completo está em \cmd{PLANEJAMENTO.md}.
+\end{projeto}
+
+\end{document}

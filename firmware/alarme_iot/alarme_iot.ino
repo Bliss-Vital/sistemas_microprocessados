@@ -40,15 +40,16 @@
 // ---- Pinos (ESP32 DevKit V1; ver PLANEJAMENTO.md secao 4.2) ----------
 constexpr int PINO_SDA        = 21;
 constexpr int PINO_SCL        = 22;
-constexpr int PINO_BUZZER     = 25;   // via transistor NPN
-constexpr int PINO_LED_ALARME = 26;   // vermelho
+constexpr int PINO_BUZZER     = 5;    // D5: buzzer passivo ligado direto (+ no D5, - no GND)
+constexpr int PINO_LED_ALARME = 4;    // D4: LED vermelho, com resistor de 220-330 ohm ate o GND
 constexpr int PINO_LED_ARMADO = 27;   // verde: sistema ligado e armado
 constexpr int PINO_BOTAO      = 33;   // silenciar o buzzer (INPUT_PULLUP)
 constexpr int PINO_LED_REDE   = 2;    // LED azul da placa: MQTT conectado
 
 // Buzzer: 0 = ativo (liga/desliga); 1 = passivo (precisa de frequencia)
+// 27/11: a equipe usa buzzer PASSIVO (ligado direto: + no D5, - no GND)
 #ifndef BUZZER_PASSIVO
-#define BUZZER_PASSIVO 0
+#define BUZZER_PASSIVO 1
 #endif
 constexpr uint32_t FREQ_BUZZER = 2700;   // Hz, so para o passivo
 
@@ -182,6 +183,11 @@ static void tarefaSensor(void*) {
 // =====================================================================
 static void buzzer(bool ligado) {
 #if BUZZER_PASSIVO
+  // So reprograma o PWM quando muda: chamar ledcWriteTone a cada amostra
+  // (100 Hz) reinicia o timer e deixa o som picotado.
+  static bool atual = false;
+  if (ligado == atual) return;
+  atual = ligado;
   ledcWriteTone(PINO_BUZZER, ligado ? FREQ_BUZZER : 0);
 #else
   digitalWrite(PINO_BUZZER, ligado ? HIGH : LOW);

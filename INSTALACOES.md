@@ -96,6 +96,29 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 
 ---
 
+## F. Segundo PC (notebook da Júlia, 27/11) — só disco C:
+
+Os scripts esperam `D:\iot`. Neste PC, `D:` é um apelido: `subst D: C:\disco_d` (**some ao reiniciar**: rodar de novo
+após cada reinício). Tudo abaixo fica em `C:\disco_d\iot\` (= `D:\iot\`).
+
+| Item | Onde ficou | Rastros fora de `C:\disco_d` | Como remover |
+|---|---|---|---|
+| Já existiam: Arduino IDE 2, core esp32 **3.3.12**, PubSubClient 2.8 e ArduinoJson 7.4.3 (sketchbook no OneDrive), Node.js 22.23, Python 3.13, uv, Git 2.55, MiKTeX | — | — | não desinstalar |
+| **Mosquitto 2.1.4** (SHA-256 igual ao da seção B) | `C:\disco_d\iot\ferramentas\mosquitto` | serviço `mosquitto` (parado, Manual), `MOSQUITTO_DIR`, entrada em Aplicativos | `Uninstall.exe` como admin |
+| **MQTT Explorer 0.3.5** portátil (SHA-256 `f155b7e9…`, igual ao da seção B) | `...\ferramentas\mqtt-explorer` | `%APPDATA%\MQTT-Explorer` | apagar |
+| **Node-RED 5.0.10** + Dashboard 2.0 1.37.0 + telegrambot 19.0.5; `settings.js` com `uiHost`, `credentialSecret: false`, `contextStorage` | `...\ferramentas\node-red` (cache npm em `...\npm-cache`) | nenhum | apagar |
+| **venv Python 3.13** + paho-mqtt 2.2.0, pyserial 3.5, ziglang 0.17.1 | `...\ferramentas\venv` | cache do pip em `%LOCALAPPDATA%\pip\cache` | apagar a pasta e o cache |
+| **PowerShell 7.7.0 portátil** (os scripts não funcionam no Windows PowerShell 5.1: a saída do openssl vira erro) | `...\ferramentas\pwsh` | nenhum | apagar |
+| Credenciais do perfil `local` (CA própria, 5 usuários, ACL) — T-02 refeito: 12/12 | `C:\disco_d\iot\segredos\perfis\local` | nenhum | apagar |
+
+| Regra do Firewall do Windows **`Mosquitto 8883 (alarme IoT)`**: entrada TCP 8883, **só da sub-rede local**, qualquer perfil. A rede `SisMic` foi deixada como **Pública** de propósito (é compartilhada com a turma) | Firewall do Windows | — | `Remove-NetFirewallRule -DisplayName 'Mosquitto 8883 (alarme IoT)'` (admin) |
+| `wifi.json` (SisMic) e certificado do servidor reemitido para `192.168.137.38` (`preparar_rede.ps1`, 27/11) | `C:\disco_d\iot\segredos` | — | apagar |
+
+Rodar os scripts neste PC: `D:\iot\ferramentas\pwsh\pwsh.exe -ExecutionPolicy Bypass -File .\caminho\script.ps1`.
+Limpeza: Mosquitto pelo `Uninstall.exe`, depois `subst D: /D` e apagar `C:\disco_d`.
+
+---
+
 ## E. Roteiro de limpeza final (após 11/12/2026)
 
 1. Parar o Node-RED, o broker manual e o MQTT Explorer.

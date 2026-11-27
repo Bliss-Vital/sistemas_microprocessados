@@ -70,3 +70,6 @@ wokwi/projeto/
 
 # ===== Copias ASCII do codigo para os PDFs (geradas) =====
 docs/estudo/_codigo/
+
+# ===== Pasta de outro integrante (tem senhas em texto): NUNCA no git =====
+LYNCON/
