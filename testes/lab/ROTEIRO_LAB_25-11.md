@@ -1,5 +1,10 @@
 # Roteiro do lab de quarta, 25/11 (Projeto 3: alarme, histerese, Telegram)
 
+> **Correção (27/11):** o ensaio de 22/11 registrado aqui (hotspot `FOGUETE2.0`, notebook com
+> Kaspersky, IP `192.168.155.62`) foi feito por **outro grupo**, não neste PC nem por esta equipe.
+> O texto foi mantido só como referência. Nesta equipe, desde 27/11: rede `SisMic`, Firewall do
+> Windows, **servidor do lab** (Mosquitto 2.0.22, 1883 + 9001) e **sem Telegram** — ver `27.md`.
+
 **Montagem:**
 - notebook (este, com tudo no D:) + placa **ESP32 DevKit V1** e GY-521 da bancada;
 - o notebook e a placa no **hotspot do celular**;

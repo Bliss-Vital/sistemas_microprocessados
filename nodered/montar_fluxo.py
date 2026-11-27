@@ -9,10 +9,16 @@ Node-RED; rodar este script de novo SOBRESCREVE essas edicoes.
 Nada secreto aqui: endereco, usuario, senha, CA e topicos entram como
 ${VARIAVEL}, preenchidas por iniciar_node_red.ps1 a partir do perfil ativo.
 
-Uso: D:\\iot\\ferramentas\\venv\\Scripts\\python.exe montar_fluxo.py
+Uso: D:\\iot\\ferramentas\\venv\\Scripts\\python.exe montar_fluxo.py         servidor do lab (1883, sem TLS)
+     D:\\iot\\ferramentas\\venv\\Scripts\\python.exe montar_fluxo.py --tls   broker seguro (8883, TLS + CA)
+O iniciar_node_red.ps1 precisa combinar: sem -Perfil = lab; com -Perfil X = TLS.
+(27/11: o Telegram saiu do projeto; os avisos ficam no painel e na pagina alarme.html.)
 """
 import json
+import sys
 from pathlib import Path
+
+TLS = "--tls" in sys.argv
 
 ABA = "aba_alarme"
 nos: list[dict] = []
@@ -37,12 +43,15 @@ no(ABA, "tab", label="Alarme IoT", disabled=False,
         "(D:\\iot\\segredos) por variaveis de ambiente: iniciar com nodered\\iniciar_node_red.ps1.")
 
 # =====================================================================
-# Broker MQTT com TLS (tudo por variavel de ambiente)
+# Broker MQTT (tudo por variavel de ambiente). Padrao: servidor do lab,
+# 1883 sem TLS. Com --tls: broker seguro 8883 com a CA do perfil.
 # =====================================================================
-no("tls_ca", "tls-config", name="CA do perfil ativo", cert="", key="", ca="${MQTT_CA}",
-   certname="", keyname="", caname="", servername="", verifyservercert=True, alpnprotocol="")
-no("broker_mqtt", "mqtt-broker", name="Broker (perfil ativo)", broker="${MQTT_HOST}",
-   port="${MQTT_PORTA}", tls="tls_ca", clientid="${NR_CLIENTID}", autoConnect=True, usetls=True,
+if TLS:
+    no("tls_ca", "tls-config", name="CA do perfil ativo", cert="", key="", ca="${MQTT_CA}",
+       certname="", keyname="", caname="", servername="", verifyservercert=True, alpnprotocol="")
+no("broker_mqtt", "mqtt-broker", name="Broker (perfil ativo)" if TLS else "Servidor do lab (1883)",
+   broker="${MQTT_HOST}", port="${MQTT_PORTA}", tls="tls_ca" if TLS else "",
+   clientid="${NR_CLIENTID}", autoConnect=True, usetls=TLS,
    protocolVersion="4", keepalive="30", cleansession=True, autoUnsubscribe=True,
    birthTopic="", birthQos="0", birthRetain="false", birthPayload="", birthMsg={},
    closeTopic="", closeQos="0", closeRetain="false", closePayload="", closeMsg={},
@@ -162,17 +171,12 @@ const hora = new Date().toLocaleTimeString("pt-BR");
 flow.set("placaOnline", online);
 node.status({fill: online ? "green" : "grey", shape: "dot", text: (online ? "online" : "offline") + " " + hora});
 msg.payload = {online: online, desde: hora};
-// saida 2: aviso para o Telegram (so na mudanca)
-const antes = context.get("antes");
-context.set("antes", online);
-const aviso = (antes === undefined || antes === online) ? null :
-    {payload: online ? "✅ Placa ONLINE novamente (" + hora + ")" : "📴 Placa OFFLINE (" + hora + ")"};
-// saida 3: a cada mudanca, descarta as medidas de latencia anteriores
+// saida 2: a cada mudanca, descarta as medidas de latencia anteriores
 flow.set("lat", []);
-return [msg, aviso, {payload: online ? "medindo…" : "—"}];
+return [msg, {payload: online ? "medindo…" : "—"}];
 """
-fluxo("fn_status", "function", 380, 200, [["ui_status"], ["link_telegram"], ["ui_latencia"]], name="online/offline",
-      func=FN_STATUS.strip(), outputs=3, timeout=0, noerr=0, initialize="", finalize="", libs=[])
+fluxo("fn_status", "function", 380, 200, [["ui_status"], ["ui_latencia"]], name="online/offline",
+      func=FN_STATUS.strip(), outputs=2, timeout=0, noerr=0, initialize="", finalize="", libs=[])
 
 TPL_STATUS = r"""
 <template>
@@ -205,7 +209,7 @@ fluxo("ui_status", "ui-template", 640, 200, [[]], group="g_estado", page="", ui=
       passthru=False, resendOnRefresh=True, templateScope="local", className="")
 
 # =====================================================================
-# 3. Alarme: indicador, historico (persistente) e aviso para o Telegram
+# 3. Alarme: indicador e historico (persistente)
 # =====================================================================
 fluxo("in_alarme", "mqtt in", 140, 300, [["fn_alarme"]], name="alarme (retido)", topic="${TOPICO_ALARME}",
       qos="1", datatype="json", broker="broker_mqtt", nl=False, rap=True, rh=0, inputs=0)
@@ -214,7 +218,6 @@ FN_ALARME = r"""
 // {estado: "ALARME"|"NORMAL", mag, limiar, n, ts}
 //  saida 1: indicador (cartao vermelho/verde)
 //  saida 2: tabela do historico (lista completa, mais recente primeiro)
-//  saida 3: texto para o Telegram (so em alarme NOVO)
 const d = msg.payload;
 if (typeof d !== "object" || d === null || !d.estado) return null;
 
@@ -229,11 +232,11 @@ const indicador = {payload: {estado: d.estado, mag: d.mag, limiar: d.limiar, hor
 // historico o que for NOVO: outro numero de alarme ou outro estado.
 const chave = d.n + ":" + d.estado;
 const ultima = flow.get("ultimaChave", "arquivo");
-if (chave === ultima) return [indicador, null, null];
+if (chave === ultima) return [indicador, null];
 flow.set("ultimaChave", chave, "arquivo");
 
 // Republicacao de NORMAL com n = 0 (placa reiniciou): nao e evento
-if (d.estado === "NORMAL" && d.n === 0) return [indicador, null, null];
+if (d.estado === "NORMAL" && d.n === 0) return [indicador, null];
 
 const hist = flow.get("historico", "arquivo") || [];
 hist.unshift({
@@ -245,17 +248,10 @@ hist.unshift({
 });
 while (hist.length > 50) hist.pop();
 flow.set("historico", hist, "arquivo");
-
-let telegram = null;
-if (d.estado === "ALARME") {
-    telegram = {payload: "⚠️ Impacto detectado: " + Number(d.mag).toFixed(2).replace(".", ",") +
-        " g às " + quando.toLocaleTimeString("pt-BR") + " (limiar " +
-        Number(d.limiar).toFixed(2).replace(".", ",") + " g, alarme nº " + d.n + ")"};
-}
-return [indicador, {payload: hist}, telegram];
+return [indicador, {payload: hist}];
 """
-fluxo("fn_alarme", "function", 380, 300, [["ui_indicador"], ["ui_historico"], ["link_telegram"]],
-      name="estado e histórico", func=FN_ALARME.strip(), outputs=3, timeout=0, noerr=0,
+fluxo("fn_alarme", "function", 380, 300, [["ui_indicador"], ["ui_historico"]],
+      name="estado e histórico", func=FN_ALARME.strip(), outputs=2, timeout=0, noerr=0,
       initialize="", finalize="", libs=[])
 
 TPL_ALARME = r"""
@@ -364,52 +360,6 @@ fluxo("fn_ack", "function", 380, 560, [["ui_ack"], ["ui_medidor"]], name="confir
 fluxo("ui_ack", "ui-text", 640, 560, [], group="g_limiar", name="confirmação do limiar", order=2,
       width=4, height=1, label="", format="{{msg.payload}}", layout="row-left", style=False, font="",
       fontSize=16, color="#717171", wrapText=True, className="", value="payload", valueType="msg")
-
-# =====================================================================
-# 5. Telegram: token e chat_id por variavel de ambiente
-#    (D:\iot\segredos\telegram.json -> iniciar_node_red.ps1)
-# =====================================================================
-no("bot_telegram", "telegram bot", botname="alarme_ufabc_bot", usernames="", chatids="",
-   baseapiurl="", testenvironment=False, updatemode="none", addressfamily="4",
-   pollinterval="300", usesocks=False, sockshost="", socksprotocol="socks5", socksport="6667",
-   socksusername="anonymous", sockspassword="", bothost="", botpath="", localbotport="8443",
-   publicbotport="8443", privatekey="", certificate="", useselfsignedcertificate=False,
-   sslterminated=False, verboselogging=False)
-
-FN_TELEGRAM = r"""
-// Recebe um texto (alarme ou online/offline) e monta a mensagem do Telegram.
-// Limite: no maximo 1 aviso de IMPACTO a cada 30 s. Os impactos suprimidos
-// sao contados e citados no proximo aviso (nao somem em silencio).
-// Avisos de placa online/offline passam sempre.
-const chat = env.get("TELEGRAM_CHAT");
-if (!chat || chat === "0") {
-    node.status({fill: "red", shape: "ring", text: "sem chat_id (telegram.json)"});
-    return null;
-}
-const texto = String(msg.payload);
-const ehImpacto = texto.indexOf("Impacto") >= 0;
-let saida = texto;
-if (ehImpacto) {
-    const agora = Date.now();
-    const ultimo = context.get("ultimoEnvio") || 0;
-    if (agora - ultimo < 30000) {
-        const n = (context.get("suprimidos") || 0) + 1;
-        context.set("suprimidos", n);
-        node.status({fill: "yellow", shape: "ring", text: n + " suprimido(s) (limite 30 s)"});
-        return null;
-    }
-    const sup = context.get("suprimidos") || 0;
-    if (sup > 0) saida += "\n(+" + sup + " impacto(s) nos últimos 30 s sem aviso)";
-    context.set("suprimidos", 0);
-    context.set("ultimoEnvio", agora);
-}
-node.status({fill: "green", shape: "dot", text: "enviado " + new Date().toLocaleTimeString("pt-BR")});
-return {payload: {chatId: Number(chat), type: "message", content: saida}};
-"""
-fluxo("link_telegram", "function", 880, 260, [["tg_envia"]], name="Telegram (limite 30 s)",
-      func=FN_TELEGRAM.strip(), outputs=1, timeout=0, noerr=0, initialize="", finalize="", libs=[])
-fluxo("tg_envia", "telegram sender", 1100, 260, [[]], name="envia ao Telegram", bot="bot_telegram",
-      haserroroutput=False, outputs=1)
 
 saida = Path(__file__).resolve().parent / "fluxo_alarme.json"
 saida.write_text(json.dumps(nos, ensure_ascii=False, indent=4), encoding="utf-8")

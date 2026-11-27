@@ -1,0 +1,274 @@
+<!doctype html>
+<!-- =====================================================================
+  alarme.html - painel do alarme de impacto no SERVIDOR DO LABORATORIO
+  (roteiro 6 do professor). O proprio Mosquitto 2.0.22 entrega esta pagina
+  pela porta 9001 (http_dir C:\mqtt-web), junto com o mqtt.min.js.
+  Fonte versionada: servidor_lab\web\alarme.html -> copiar para C:\mqtt-web
+  - conecta em ws://<host de onde a pagina veio>:9001 como "pagina"
+  - a SENHA e digitada no campo; nunca fica neste arquivo
+  - assina sensor/eq01/{alarme,status,accel/xyz,threshold/ack}
+  - publica o limiar em config/eq01/threshold (retido)
+====================================================================== -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alarme de Impacto</title>
+<style>
+  :root {
+    --fundo: #f4f6f8; --cartao: #ffffff; --texto: #1d2733; --suave: #5b6b7c;
+    --borda: #d8dee5; --verde: #2e7d32; --vermelho: #c62828; --cinza: #78909c;
+    --azul: #1565c0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #11161c; --cartao: #1a222b; --texto: #e6edf3; --suave: #93a4b5;
+            --borda: #2c3845; --verde: #43a047; --vermelho: #e53935; --cinza: #607d8b;
+            --azul: #64b5f6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  h1 { font-size: 1.25rem; margin: 4px 0 0; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 14px; }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda);
+                  background: var(--fundo); color: var(--texto); }
+  input[type=text], input[type=password] { flex: 1 1 140px; min-width: 0; }
+  button { background: var(--azul); color: #fff; border: none; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .pequeno { font-size: .85rem; color: var(--suave); }
+  #estado { text-align: center; color: #fff; border-radius: 12px; padding: 26px 12px;
+            font-size: 2.2rem; font-weight: 700; letter-spacing: .04em; background: var(--cinza);
+            transition: background .2s; }
+  #estado small { display: block; font-size: .95rem; font-weight: 400; letter-spacing: 0; opacity: .9; }
+  #estado.normal { background: var(--verde); }
+  #estado.alarme { background: var(--vermelho); animation: pisca 1s infinite; }
+  @keyframes pisca { 50% { filter: brightness(1.25); } }
+  .numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .numeros b { display: block; font-size: 1.5rem; }
+  .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cinza); }
+  .ponto.ok { background: var(--verde); } .ponto.mal { background: var(--vermelho); }
+  canvas { width: 100%; height: 120px; display: block; }
+  input[type=range] { flex: 1 1 200px; padding: 0; }
+  ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+  li { padding: 6px 2px; border-bottom: 1px solid var(--borda); font-variant-numeric: tabular-nums; }
+  li.alarme { color: var(--vermelho); font-weight: 600; }
+  @media (max-width: 480px) { .numeros b { font-size: 1.2rem; } #estado { font-size: 1.8rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alarme de impacto · equipe <span id="eq">eq01</span></h1>
+
+  <section class="cartao">
+    <div class="linha">
+      <input id="usuario" type="text" value="pagina" autocomplete="username" aria-label="Usuário">
+      <input id="senha" type="password" placeholder="senha do usuário pagina" autocomplete="current-password" aria-label="Senha">
+      <button id="conectar">Conectar</button>
+    </div>
+    <p class="pequeno" id="conexao">Desconectado. Servidor: <span id="servidor"></span></p>
+  </section>
+
+  <section id="estado">—<small>conecte para ver o estado</small></section>
+
+  <section class="cartao numeros">
+    <div><span class="pequeno">Placa</span><b><span class="ponto" id="pontoPlaca"></span> <span id="placa">?</span></b></div>
+    <div><span class="pequeno">|a| agora</span><b id="mag">—</b></div>
+    <div><span class="pequeno">Limiar</span><b id="limiarAtual">—</b></div>
+  </section>
+
+  <section class="cartao">
+    <span class="pequeno">Magnitude da aceleração (últimos 30 s, em g)</span>
+    <canvas id="grafico" width="700" height="120"></canvas>
+  </section>
+
+  <section class="cartao">
+    <div class="linha">
+      <label for="limiar">Limiar</label>
+      <input id="limiar" type="range" min="1.2" max="8" step="0.1" value="2.1">
+      <b id="limiarValor">2,1 g</b>
+      <button id="aplicar" disabled>Aplicar</button>
+    </div>
+    <p class="pequeno" id="ack">O limiar vai para a placa (retido) e ela confirma.</p>
+  </section>
+
+  <section class="cartao">
+    <div class="linha" style="justify-content:space-between">
+      <b>Histórico</b>
+      <button id="avisos" title="Som e notificação do navegador">Ativar som e avisos</button>
+    </div>
+    <ul id="historico"></ul>
+  </section>
+
+  <p class="pequeno">Servidor do laboratório: Mosquitto 2.0.22 (1883 para a placa, 9001 WebSocket para esta página).</p>
+</main>
+
+<script src="mqtt.min.js"></script>
+<script>
+"use strict";
+const EQ = "eq01";
+const T = {
+  alarme: `sensor/${EQ}/alarme`, status: `sensor/${EQ}/status`,
+  dados: `sensor/${EQ}/accel/xyz`, ack: `sensor/${EQ}/threshold/ack`,
+  limiar: `config/${EQ}/threshold`,
+};
+const $ = (id) => document.getElementById(id);
+const fmt = (v, c = 2) => Number(v).toFixed(c).replace(".", ",");
+const hora = () => new Date().toLocaleTimeString("pt-BR");
+
+// A pagina descobre o servidor pelo endereco de onde foi aberta (igual ao
+// controle-led.html do professor). Aberta como arquivo local: localhost.
+const HOST = location.hostname || "localhost";
+const URL_WS = `ws://${HOST}:9001`;
+$("servidor").textContent = URL_WS;
+
+let cliente = null, audio = null, avisosLigados = false, ultimoEstado = null;
+const pontos = [];   // [tempo_ms, mag]
+
+function registrar(texto, alarme = false) {
+  const li = document.createElement("li");
+  li.textContent = `${hora()}  ${texto}`;
+  if (alarme) li.className = "alarme";
+  $("historico").prepend(li);
+  while ($("historico").children.length > 200) $("historico").lastChild.remove();
+}
+
+function bip() {
+  if (!audio) return;
+  const t0 = audio.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 2700; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.25, t0 + i * 0.3); g.gain.setValueAtTime(0, t0 + i * 0.3 + 0.18);
+    o.start(t0 + i * 0.3); o.stop(t0 + i * 0.3 + 0.2);
+  }
+}
+
+function notificar(titulo, corpo) {
+  if (!avisosLigados || !("Notification" in window) || Notification.permission !== "granted") return;
+  try { new Notification(titulo, { body: corpo, tag: "alarme-" + EQ }); } catch (e) { /* celular sem suporte */ }
+}
+
+$("avisos").onclick = async () => {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (e) {}
+  avisosLigados = true;
+  let msg = "Som ligado.";
+  if ("Notification" in window && window.isSecureContext) {
+    const p = await Notification.requestPermission();
+    msg += p === "granted" ? " Notificações ligadas." : " Notificações recusadas pelo navegador.";
+  } else {
+    msg += " Notificações só funcionam em http://localhost (no celular, fica só o som).";
+  }
+  $("avisos").textContent = "Som e avisos ligados";
+  registrar(msg);
+  bip();
+};
+
+function mostrarEstado(d) {
+  const el = $("estado");
+  const alarme = d.estado === "ALARME";
+  el.className = alarme ? "alarme" : "normal";
+  el.innerHTML = (alarme ? "IMPACTO!" : "NORMAL") +
+    `<small>|a| = ${fmt(d.mag)} g · limiar ${fmt(d.limiar)} g · alarmes: ${d.n ?? "—"}</small>`;
+  $("limiarAtual").textContent = fmt(d.limiar, 1) + " g";
+  if (alarme && ultimoEstado !== "ALARME") {
+    registrar(`IMPACTO detectado: ${fmt(d.mag)} g (limiar ${fmt(d.limiar)} g)`, true);
+    bip();
+    notificar("⚠️ Impacto detectado", `${fmt(d.mag)} g (limiar ${fmt(d.limiar)} g)`);
+  } else if (!alarme && ultimoEstado === "ALARME") {
+    registrar("Fim do alarme");
+  }
+  ultimoEstado = d.estado;
+}
+
+function mostrarPlaca(online) {
+  $("placa").textContent = online ? "online" : "offline";
+  $("pontoPlaca").className = "ponto " + (online ? "ok" : "mal");
+}
+
+function desenhar() {
+  const cv = $("grafico"), ctx = cv.getContext("2d");
+  const w = cv.width, h = cv.height, agora = Date.now(), janela = 30000;
+  while (pontos.length && agora - pontos[0][0] > janela) pontos.shift();
+  ctx.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const maxG = Math.max(4, ...pontos.map(p => p[1]), Number($("limiar").value) + 0.5);
+  const y = (g) => h - 4 - (g / maxG) * (h - 8);
+  ctx.strokeStyle = css.getPropertyValue("--vermelho"); ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(0, y(Number($("limiar").value))); ctx.lineTo(w, y(Number($("limiar").value))); ctx.stroke();
+  ctx.setLineDash([]); ctx.strokeStyle = css.getPropertyValue("--azul"); ctx.lineWidth = 2;
+  ctx.beginPath();
+  pontos.forEach(([t, g], i) => { const x = w - ((agora - t) / janela) * w; i ? ctx.lineTo(x, y(g)) : ctx.moveTo(x, y(g)); });
+  ctx.stroke();
+  requestAnimationFrame(desenhar);
+}
+requestAnimationFrame(desenhar);
+
+$("limiar").oninput = () => { $("limiarValor").textContent = fmt($("limiar").value, 1) + " g"; };
+$("aplicar").onclick = () => {
+  if (!cliente || !cliente.connected) return;
+  const v = Number($("limiar").value).toFixed(1);
+  cliente.publish(T.limiar, v, { qos: 1, retain: true });
+  $("ack").textContent = `Enviado ${v.replace(".", ",")} g; aguardando a placa confirmar…`;
+  registrar(`Limiar enviado: ${v.replace(".", ",")} g`);
+};
+
+$("conectar").onclick = () => {
+  if (cliente) { cliente.end(true); cliente = null; }
+  if (typeof mqtt === "undefined") { $("conexao").textContent = "Falta o mqtt.min.js ao lado desta página."; return; }
+  const senha = $("senha").value;
+  if (!senha) { $("conexao").textContent = "Digite a senha do usuário."; return; }
+  $("conexao").textContent = `Conectando a ${URL_WS}…`;
+  cliente = mqtt.connect(URL_WS, {
+    username: $("usuario").value.trim(), password: senha,
+    clientId: "pagina-" + Math.random().toString(16).slice(2, 8),
+    reconnectPeriod: 3000, connectTimeout: 8000, clean: true,
+  });
+  $("senha").value = "";   // a senha nao fica na tela
+  cliente.on("connect", () => {
+    $("conexao").textContent = `Conectado a ${URL_WS} como "${$("usuario").value.trim()}".`;
+    $("aplicar").disabled = false;
+    cliente.subscribe([T.alarme, T.status, T.dados, T.ack, T.limiar], { qos: 1 });
+    registrar("Página conectada ao servidor");
+  });
+  cliente.on("reconnect", () => { $("conexao").textContent = "Reconectando…"; });
+  cliente.on("close", () => { $("aplicar").disabled = true; });
+  cliente.on("error", (e) => {
+    const naoAut = e && (e.code === 4 || e.code === 5 || /not authori|bad user/i.test(String(e.message)));
+    $("conexao").textContent = naoAut ? "Usuário ou senha recusados pelo servidor." : "Erro: " + (e && e.message || e);
+    if (naoAut && cliente) { cliente.end(true); cliente = null; }
+  });
+  cliente.on("message", (topico, carga) => {
+    const txt = carga.toString();
+    let d = null; try { d = JSON.parse(txt); } catch (e) {}
+    if (topico === T.dados && d) {
+      $("mag").textContent = fmt(d.mag) + " g";
+      pontos.push([Date.now(), Number(d.mag)]);
+    } else if (topico === T.alarme && d) {
+      mostrarEstado(d);
+    } else if (topico === T.status) {
+      const online = txt.trim() === "online";
+      const antes = $("placa").textContent;
+      mostrarPlaca(online);
+      if (antes !== "?" && antes !== (online ? "online" : "offline")) {
+        registrar(online ? "Placa ONLINE novamente" : "Placa OFFLINE", !online);
+        notificar(online ? "✅ Placa online" : "📴 Placa offline", hora());
+        if (!online) bip();
+      }
+    } else if (topico === T.ack && d) {
+      $("ack").textContent = d.aceito
+        ? `✔ Limiar aplicado pela placa: ${fmt(d.limiar, 1)} g`
+        : `✖ A placa recusou o limiar (faixa 1,2–8 g); continua em ${fmt(d.limiar, 1)} g`;
+      $("limiarAtual").textContent = fmt(d.limiar, 1) + " g";
+      registrar($("ack").textContent);
+    } else if (topico === T.limiar) {
+      const v = Number(txt.replace(",", "."));
+      if (v >= 1.2 && v <= 8) { $("limiar").value = v; $("limiar").oninput(); }
+    }
+  });
+};
+$("senha").addEventListener("keydown", (e) => { if (e.key === "Enter") $("conectar").onclick(); });
+</script>
+</body>
+</html>

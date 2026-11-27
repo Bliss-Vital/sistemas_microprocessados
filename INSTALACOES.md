@@ -66,8 +66,8 @@ instalados; `Documents\Arduino\libraries` estava vazia; `paho-mqtt` não existia
 | 2 | 21/11 | Serviço `mosquitto` com tipo de início alterado de Automático para **Manual** | removido junto com a desinstalação (item B1) |
 | — | 21/11 | *(dentro do D:)* `node-red\dados\settings.js`: `credentialSecret: false` (o arquivo de credenciais só tem referências `${...}`) e `contextStorage` com `arquivo` (histórico em `node-red\dados\context\`). Cópia anterior em `D:\iot\ferramentas\backup-config\node-red-settings.js.antes-fase2` | some junto com a pasta `D:\iot\ferramentas` |
 | 3 | 21/11 | Arquivo `C:\Users\lucas\mosquitto_lab.conf` (2 linhas, criado no teste P1-21 do manual §13.2) | `Remove-Item "$HOME\mosquitto_lab.conf"` |
-| 4 | 22/11 | Perfil da rede do hotspot **`FOGUETE2.0 2`** mudado de Public para **Private** (ensaio do lab 25/11) | `Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public` (admin, conectado ao hotspot) |
-| 5 | 22/11 | **Kaspersky → Firewall → Redes:** rede `FOGUETE2.0` marcada como **Confiável** | Kaspersky → Configurações → Proteção → Firewall → Redes → `FOGUETE2.0` → voltar para *Rede pública* |
+| 4 | 22/11 | Perfil da rede do hotspot **`FOGUETE2.0 2`** mudado de Public para **Private** (ensaio do lab 25/11). *(Correção 27/11: ensaio de **outro grupo**, não deste PC nem desta equipe.)* | `Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public` (admin, conectado ao hotspot) |
+| 5 | 22/11 | **Kaspersky → Firewall → Redes:** rede `FOGUETE2.0` marcada como **Confiável**. *(Correção 27/11: ensaio de **outro grupo**, não deste PC nem desta equipe.)* | Kaspersky → Configurações → Proteção → Firewall → Redes → `FOGUETE2.0` → voltar para *Rede pública* |
 | 6 | 22/11 | **Kaspersky → Firewall → Regras de aplicativos:** `D:\iot\ferramentas\mosquitto\mosquitto.exe` liberado para conexões (aplicativos permitidos) | Kaspersky → Firewall → Regras de aplicativos → `mosquitto.exe` → remover a regra (ou some ao desinstalar o Mosquitto, item B1) |
 | 7 | 24/11 | **Kaspersky → Exclusões (três arquivos):** `D:\iot\ferramentas\mosquitto\mosquitto_sub.exe`, `D:\iot\ferramentas\mosquitto\mosquitto_pub.exe` e `D:\iot\ferramentas\mqtt-explorer\MQTT-Explorer-0.3.5.exe`. Motivo: em 24/11, 19:59, o Kaspersky os pôs em quarentena como `PDM:Trojan.Win32.Generic` (detecção por comportamento, provável falso positivo). Restaurados no mesmo dia. Conferência: o instalador do Mosquitto tem o mesmo SHA-256 do catálogo winget (`034017c8…b9e7c8`); o MQTT Explorer é idêntico, byte a byte, ao do GitHub do autor (SHA-256 `f155b7e96d0d5c666b1a446e56ae22859276149d61cd981049099bf0a1114886`) e esse hash deu **limpo** no OpenTip do Kaspersky (consulta manual em 24/11). | Kaspersky → Configurações → Ameaças e exclusões → Gerenciar exclusões → remover as três entradas (elas **não** somem ao apagar os arquivos) |
 
@@ -113,9 +113,17 @@ após cada reinício). Tudo abaixo fica em `C:\disco_d\iot\` (= `D:\iot\`).
 
 | Regra do Firewall do Windows **`Mosquitto 8883 (alarme IoT)`**: entrada TCP 8883, **só da sub-rede local**, qualquer perfil. A rede `SisMic` foi deixada como **Pública** de propósito (é compartilhada com a turma) | Firewall do Windows | — | `Remove-NetFirewallRule -DisplayName 'Mosquitto 8883 (alarme IoT)'` (admin) |
 | `wifi.json` (SisMic) e certificado do servidor reemitido para `192.168.137.38` (`preparar_rede.ps1`, 27/11) | `C:\disco_d\iot\segredos` | — | apagar |
+| **Mosquitto 2.0.22 portátil** (servidor do lab; a 2.1.4 não tem `http_dir`). Instalador oficial **extraído com 7-Zip, sem instalar e sem serviço**; SHA-256 `2D3D57D918CC8CD4A0DF6C6812EDF1C3D723EE813B569354FF4A021E9E1D84BC` = catálogo winget. Instalador em `...\downloads\mosquitto` | `C:\disco_d\iot\ferramentas\mosquitto-2.0.22` | nenhum (não mexeu no serviço, no `MOSQUITTO_DIR` nem em Aplicativos) | apagar a pasta |
+| **7-Zip 24.09** extraído do MSI (`msiexec /a`, sem instalar; SHA-256 do MSI = winget `EC6AF1EA…A918D8`), só para extrair o Mosquitto | `C:\disco_d\iot\downloads\7zip` | nenhum | apagar a pasta |
+| Servidor do lab: `mosquitto.conf`, `aclfile`, `passwd` (feito com o `mosquitto_passwd` da 2.0.22) e logs `broker.log` / `nodered.log` | `C:\disco_d\iot\servidor-lab` | — | apagar |
+| Senhas dos usuários `pagina`, `esp32`, `painel` (16 caracteres aleatórios) | `C:\disco_d\iot\segredos\servidor-lab.json` | — | apagar |
+| Página do servidor: `alarme.html` (fonte em `servidor_lab\web\`) + `mqtt.min.js` 5.10.1 (unpkg) | **`C:\mqtt-web`** (caminho do roteiro do professor) | a própria pasta, fora do `C:\disco_d` | `Remove-Item -Recurse C:\mqtt-web` |
+| Regra do Firewall do Windows **`Mosquitto 1883 e 9001 (servidor do lab)`**: entrada TCP 1883 e 9001, **só da sub-rede local**, perfis Privado e Público (criada com UAC em 27/11) | Firewall do Windows | — | `Remove-NetFirewallRule -DisplayName 'Mosquitto 1883 e 9001 (servidor do lab)'` (admin) |
+| Na **placa** (NVS): chave `broker`, só se o comando `broker <ip>` for usado | ESP32 | — | comando `broker apagar` no Monitor Serial |
 
 Rodar os scripts neste PC: `D:\iot\ferramentas\pwsh\pwsh.exe -ExecutionPolicy Bypass -File .\caminho\script.ps1`.
-Limpeza: Mosquitto pelo `Uninstall.exe`, depois `subst D: /D` e apagar `C:\disco_d`.
+Limpeza: Mosquitto pelo `Uninstall.exe`, as duas regras de firewall, `Remove-Item -Recurse C:\mqtt-web`, depois `subst D: /D` e apagar `C:\disco_d`.
+O complemento `node-red-contrib-telegrambot` continua instalado no Node-RED, mas o fluxo não o usa desde 27/11 (sai junto com a pasta do Node-RED).
 
 ---
 

@@ -10,6 +10,7 @@ config.h
 *.srl
 passwd
 aclfile
+!servidor_lab/aclfile
 perfil.json
 credenciais*.csv
 .env
@@ -59,6 +60,8 @@ _minted*/
 Manual_Minha_VPS_MQTT/
 Manual_NodeRED_Teste/
 MosquittoWindowsDiagnósticoESP32/
+6-servidor-no-laboratorio.pdf
+esp32_mqtt_aluno/
 
 # ===== Sistema =====
 Thumbs.db

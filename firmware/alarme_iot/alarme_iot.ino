@@ -2,7 +2,8 @@
 // alarme_iot.ino - Alarme de impacto IoT
 // Sistemas Microprocessados - UFABC
 // ---------------------------------------------------------------------
-// MPU6050 (GY-521) -> ESP32 DevKit V1 -> MQTT (TLS) -> Node-RED
+// MPU6050 (GY-521) -> ESP32 DevKit V1 -> MQTT (TLS 8883; ou 1883 sem TLS
+// no servidor do laboratorio, MODO_LAB) -> Node-RED + pagina alarme.html
 //
 // Tres tarefas FreeRTOS, ligadas por filas (sem variaveis compartilhadas):
 //
@@ -33,6 +34,17 @@
 #include "config.h"
 #ifndef WIFI_CANAL
 #define WIFI_CANAL 0      // config.h antigo: qualquer canal
+#endif
+#ifndef MODO_LAB
+#define MODO_LAB 0        // 1 = servidor do laboratorio: 1883 sem TLS, com usuario e senha
+#endif
+#define SEM_TLS (MODO_WOKWI || MODO_LAB)
+#if MODO_LAB
+#include <WiFiMulti.h>
+#include <ESPmDNS.h>
+#endif
+#ifndef MQTT_MDNS
+#define MQTT_MDNS ""      // nome do notebook na rede (sem ".local"); vazio = nao usa mDNS
 #endif
 #include "mpu6050.h"
 #include "deteccao.h"
@@ -259,8 +271,8 @@ static void tarefaAlarme(void*) {
 // =====================================================================
 // tarefaMqtt (nucleo 0): Wi-Fi, TLS e MQTT sem bloquear o alarme
 // =====================================================================
-#if MODO_WOKWI
-static WiFiClient rede;                  // Wokwi: broker publico sem TLS
+#if SEM_TLS
+static WiFiClient rede;                  // Wokwi ou servidor do lab: sem TLS
 #else
 static WiFiClientSecure rede;            // placa real: TLS com a CA do broker
 #endif
@@ -271,6 +283,83 @@ static char clientId[24];
 // cada (re)conexao, depois de esvaziar a fila de eventos, publicamos o
 // estado atual por cima.
 static bool republicarEstado = false;
+
+// ---------------------------------------------------------------------
+// Endereco do broker (para o comando "estado"). No MODO_LAB a rede e o IP
+// do notebook mudam, entao a placa procura o broker sem precisar regravar:
+//   candidato 0: o salvo na NVS pelo comando serial "broker <ip-ou-nome>"
+//   candidato 1: o nome mDNS do notebook (MQTT_MDNS + ".local")
+//   candidato 2: o MQTT_SERVIDOR do config.h
+// Fica no candidato que conectou; se a conexao falhar, passa ao seguinte.
+// ---------------------------------------------------------------------
+static char brokerTexto[64] = MQTT_SERVIDOR;   // nome ou IP em uso
+static char brokerOrigem[8] = "config";        // nvs | mdns | config
+static char brokerIpTxt[16] = "-";
+#if MODO_LAB
+struct RedeWifi { const char* ssid; const char* senha; };
+#ifdef WIFI_REDES
+static const RedeWifi REDES[] = WIFI_REDES;    // lista do wifi.json (gerar_config -Lab)
+#else
+static const RedeWifi REDES[] = { {WIFI_SSID, WIFI_SENHA} };
+#endif
+static WiFiMulti wifiMulti;
+static char brokerNvs[64] = "";                // copia do valor salvo na NVS
+static portMUX_TYPE muxBroker = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool pedidoTrocaBroker = false;
+static uint8_t candidato = 0;
+static bool mdnsIniciado = false;
+
+// Traduz o candidato c em IP e aponta o cliente MQTT para ele.
+static bool resolverBroker(uint8_t c) {
+  char nome[64] = "";
+  const char* origem = "config";
+  if (c == 0) {
+    portENTER_CRITICAL(&muxBroker);
+    memcpy(nome, brokerNvs, sizeof(nome));
+    portEXIT_CRITICAL(&muxBroker);
+    origem = "nvs";
+  } else if (c == 1) {
+    if (MQTT_MDNS[0]) snprintf(nome, sizeof(nome), "%s.local", MQTT_MDNS);
+    origem = "mdns";
+  } else {
+    strlcpy(nome, MQTT_SERVIDOR, sizeof(nome));
+  }
+  if (!nome[0]) return false;
+
+  IPAddress ip;
+  size_t n = strlen(nome);
+  if (n > 6 && strcasecmp(nome + n - 6, ".local") == 0) {
+    if (!mdnsIniciado) mdnsIniciado = MDNS.begin(clientId);
+    char host[64];
+    memcpy(host, nome, n - 6);
+    host[n - 6] = '\0';
+    ip = MDNS.queryHost(host, 2000);
+    if (ip == IPAddress(0, 0, 0, 0)) {
+      Serial.printf("[mqtt] mDNS: '%s' nao respondeu\n", nome);
+      return false;
+    }
+  } else if (!ip.fromString(nome)) {
+    if (WiFi.hostByName(nome, ip) != 1) {
+      Serial.printf("[mqtt] nao achei o endereco de '%s'\n", nome);
+      return false;
+    }
+  }
+  strlcpy(brokerTexto, nome, sizeof(brokerTexto));
+  strlcpy(brokerOrigem, origem, sizeof(brokerOrigem));
+  strlcpy(brokerIpTxt, ip.toString().c_str(), sizeof(brokerIpTxt));
+  mqtt.setServer(ip, MQTT_PORTA);
+  return true;
+}
+
+// Acha o primeiro candidato utilizavel a partir do atual (no maximo 3 passos).
+static bool escolherBroker() {
+  for (int i = 0; i < 3; ++i) {
+    if (resolverBroker(candidato)) return true;
+    candidato = (candidato + 1) % 3;
+  }
+  return false;
+}
+#endif
 
 static void aoReceber(char* topico, byte* carga, unsigned int n) {
   // So assinamos o limiar. Conversao estrita: "2.5" vale; "abc", "2.5x"
@@ -318,7 +407,8 @@ static bool publicarEvento(const EventoMsg& e) {
 }
 
 static bool conectarMqtt() {
-  Serial.printf("[mqtt] conectando a %s:%d como %s ...\n", MQTT_SERVIDOR, MQTT_PORTA, clientId);
+  Serial.printf("[mqtt] conectando a %s (%s, origem %s):%d como %s ...\n",
+                brokerTexto, brokerIpTxt, brokerOrigem, MQTT_PORTA, clientId);
 #if MODO_WOKWI
   bool ok = mqtt.connect(clientId, nullptr, nullptr, TOPICO_STATUS, 1, true, "offline");
 #else
@@ -352,9 +442,16 @@ static void tarefaMqtt(void*) {
 #else
   snprintf(clientId, sizeof(clientId), "esp32-%02X%02X%02X", mac[3], mac[4], mac[5]);
 #endif
+#if MODO_LAB
+  // Varias redes conhecidas: conecta na de melhor sinal entre as visiveis
+  for (const RedeWifi& r : REDES) wifiMulti.addAP(r.ssid, r.senha);
+  Serial.printf("[wifi] %u rede(s) conhecida(s)\n", (unsigned)(sizeof(REDES) / sizeof(REDES[0])));
+  uint32_t proximoWifi = 0;
+#else
   // WIFI_CANAL: 6 no Wokwi (acelera a conexao); 0 = qualquer canal (rede real)
   WiFi.begin(WIFI_SSID, WIFI_SENHA, WIFI_CANAL);
-#if !MODO_WOKWI
+#endif
+#if !SEM_TLS
   rede.setCACert(CA_CERT);
   rede.setHandshakeTimeout(10);
 #endif
@@ -370,9 +467,24 @@ static void tarefaMqtt(void*) {
   uint32_t proximaTentativa = 0, backoff = BACKOFF_MIN_MS;
 
   for (;;) {
+#if MODO_LAB
+    // WiFiMulti.run() bloqueia ate ~5 s, mas esta tarefa e so de rede:
+    // o alarme roda no outro nucleo e nao espera por ela.
+    if (WiFi.status() != WL_CONNECTED && (int32_t)(millis() - proximoWifi) >= 0) {
+      wifiMulti.run(5000);
+      proximoWifi = millis() + 2000;
+    }
+    if (pedidoTrocaBroker) {               // comando serial "broker ..."
+      pedidoTrocaBroker = false;
+      if (mqtt.connected()) mqtt.disconnect();
+      candidato = 0;
+      proximaTentativa = 0;
+      backoff = BACKOFF_MIN_MS;
+    }
+#endif
     bool wifi = WiFi.status() == WL_CONNECTED;
     if (wifi != wifiAnterior) {
-      if (wifi) Serial.printf("[wifi] conectado, IP %s, RSSI %d dBm\n",
+      if (wifi) Serial.printf("[wifi] conectado a '%s', IP %s, RSSI %d dBm\n", WiFi.SSID().c_str(),
                               WiFi.localIP().toString().c_str(), WiFi.RSSI());
       else      Serial.println("[wifi] sem conexao (reconexao automatica)");
       wifiAnterior = wifi;
@@ -383,14 +495,26 @@ static void tarefaMqtt(void*) {
     }
 
     if (wifi && !mqtt.connected() && (int32_t)(millis() - proximaTentativa) >= 0) {
-      if (conectarMqtt()) {
+#if MODO_LAB
+      bool ok = escolherBroker() && conectarMqtt();
+#else
+      bool ok = conectarMqtt();
+#endif
+      if (ok) {
         backoff = BACKOFF_MIN_MS;
         // Reconexao: acerta o relogio de novo. O SNTP so repete sozinho a cada
         // 1 h, e no Wokwi o relogio para enquanto a simulacao esta pausada.
         if (jaConectou) pedirHora();
         jaConectou = true;
+      } else {
+#if MODO_LAB
+        // tenta o proximo endereco; so espaca mais depois de uma volta completa
+        candidato = (candidato + 1) % 3;
+        backoff = (candidato == 0) ? min(backoff * 2, BACKOFF_MAX_MS) : BACKOFF_MIN_MS;
+#else
+        backoff = min(backoff * 2, BACKOFF_MAX_MS);   // espaca as tentativas
+#endif
       }
-      else backoff = min(backoff * 2, BACKOFF_MAX_MS);   // espaca as tentativas
       proximaTentativa = millis() + backoff;
     }
 
@@ -440,6 +564,8 @@ void setup() {
   Serial.println("\n=== Alarme de impacto IoT - ESP32 DevKit V1 ===");
 #if MODO_WOKWI
   Serial.println("MODO WOKWI: broker publico, sem TLS");
+#elif MODO_LAB
+  Serial.println("MODO LAB: servidor do laboratorio, porta 1883 sem TLS, com usuario e senha");
 #endif
 
   pinMode(PINO_LED_ALARME, OUTPUT);
@@ -454,6 +580,10 @@ void setup() {
   buzzer(false);
 
   prefs.begin("alarme", false);
+#if MODO_LAB
+  prefs.getString("broker", brokerNvs, sizeof(brokerNvs));   // "" se nunca foi salvo
+  if (brokerNvs[0]) Serial.printf("[mqtt] broker salvo na NVS: %s\n", brokerNvs);
+#endif
 
   Wire.begin(PINO_SDA, PINO_SCL);
   Wire.setClock(400000);
@@ -482,7 +612,7 @@ void setup() {
 
 // O loop() do Arduino roda no nucleo 1 com prioridade baixa: so le comandos.
 void loop() {
-  static char linha[32];
+  static char linha[80];
   static uint8_t n = 0;
   while (Serial.available()) {
     char c = (char)Serial.read();
@@ -493,6 +623,9 @@ void loop() {
     if (strcmp(linha, "ajuda") == 0) {
       Serial.println("ajuda | estado | limiar X (ex.: limiar 3.0) | teste (simula um impacto)");
       Serial.println("csv N (imprime N segundos de amostras em CSV; csv 0 interrompe)");
+#if MODO_LAB
+      Serial.println("broker <ip-ou-nome> (salva na placa e reconecta) | broker apagar (volta ao mDNS/config.h)");
+#endif
     } else if (strncmp(linha, "csv", 3) == 0) {
       long s = atol(linha + 3);
       if (s < 0) s = 0;
@@ -511,6 +644,29 @@ void loop() {
       Serial.printf("wifi=%s mqtt=%s relogio=%s heap_livre=%u\n",
                     WiFi.status() == WL_CONNECTED ? "ok" : "nao", mqttConectado ? "ok" : "nao",
                     relogioSincronizado() ? "NTP" : "millis", (unsigned)ESP.getFreeHeap());
+      Serial.printf("broker=%s ip=%s porta=%d origem=%s", brokerTexto, brokerIpTxt, MQTT_PORTA, brokerOrigem);
+#if MODO_LAB
+      Serial.printf(" | wifi_rede='%s' ip_placa=%s | salvo_na_nvs='%s' mdns='%s'",
+                    WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), brokerNvs, MQTT_MDNS);
+#endif
+      Serial.println();
+#if MODO_LAB
+    } else if (strcmp(linha, "broker") == 0) {
+      Serial.printf("broker em uso: %s (%s, origem %s); salvo na NVS: '%s'\n",
+                    brokerTexto, brokerIpTxt, brokerOrigem, brokerNvs);
+    } else if (strncmp(linha, "broker ", 7) == 0) {
+      const char* v = linha + 7;
+      while (*v == ' ') ++v;
+      char novo[64] = "";
+      if (strcmp(v, "apagar") != 0) strlcpy(novo, v, sizeof(novo));
+      prefs.putString("broker", novo);
+      portENTER_CRITICAL(&muxBroker);
+      memcpy(brokerNvs, novo, sizeof(brokerNvs));
+      portEXIT_CRITICAL(&muxBroker);
+      pedidoTrocaBroker = true;
+      if (novo[0]) Serial.printf("broker salvo na NVS: %s; reconectando...\n", novo);
+      else         Serial.println("broker da NVS apagado; usando mDNS / config.h; reconectando...");
+#endif
     } else if (strncmp(linha, "limiar ", 7) == 0) {
       float v = strtof(linha + 7, nullptr);
       xQueueOverwrite(filaLimiar, &v);    // mesmo caminho do painel (validado)

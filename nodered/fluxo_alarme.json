@@ -7,29 +7,15 @@
         "info": "Painel do alarme de impacto IoT.\n\nCredenciais e topicos vem do perfil ativo (D:\\iot\\segredos) por variaveis de ambiente: iniciar com nodered\\iniciar_node_red.ps1."
     },
     {
-        "id": "tls_ca",
-        "type": "tls-config",
-        "name": "CA do perfil ativo",
-        "cert": "",
-        "key": "",
-        "ca": "${MQTT_CA}",
-        "certname": "",
-        "keyname": "",
-        "caname": "",
-        "servername": "",
-        "verifyservercert": true,
-        "alpnprotocol": ""
-    },
-    {
         "id": "broker_mqtt",
         "type": "mqtt-broker",
-        "name": "Broker (perfil ativo)",
+        "name": "Servidor do lab (1883)",
         "broker": "${MQTT_HOST}",
         "port": "${MQTT_PORTA}",
-        "tls": "tls_ca",
+        "tls": "",
         "clientid": "${NR_CLIENTID}",
         "autoConnect": true,
-        "usetls": true,
+        "usetls": false,
         "protocolVersion": "4",
         "keepalive": "30",
         "cleansession": true,
@@ -408,15 +394,12 @@
                 "ui_status"
             ],
             [
-                "link_telegram"
-            ],
-            [
                 "ui_latencia"
             ]
         ],
         "name": "online/offline",
-        "func": "// \"online\" / \"offline\" (o \"offline\" pode vir do proprio broker, pelo LWT)\nconst online = String(msg.payload).trim() === \"online\";\nconst hora = new Date().toLocaleTimeString(\"pt-BR\");\nflow.set(\"placaOnline\", online);\nnode.status({fill: online ? \"green\" : \"grey\", shape: \"dot\", text: (online ? \"online\" : \"offline\") + \" \" + hora});\nmsg.payload = {online: online, desde: hora};\n// saida 2: aviso para o Telegram (so na mudanca)\nconst antes = context.get(\"antes\");\ncontext.set(\"antes\", online);\nconst aviso = (antes === undefined || antes === online) ? null :\n    {payload: online ? \"✅ Placa ONLINE novamente (\" + hora + \")\" : \"📴 Placa OFFLINE (\" + hora + \")\"};\n// saida 3: a cada mudanca, descarta as medidas de latencia anteriores\nflow.set(\"lat\", []);\nreturn [msg, aviso, {payload: online ? \"medindo…\" : \"—\"}];",
-        "outputs": 3,
+        "func": "// \"online\" / \"offline\" (o \"offline\" pode vir do proprio broker, pelo LWT)\nconst online = String(msg.payload).trim() === \"online\";\nconst hora = new Date().toLocaleTimeString(\"pt-BR\");\nflow.set(\"placaOnline\", online);\nnode.status({fill: online ? \"green\" : \"grey\", shape: \"dot\", text: (online ? \"online\" : \"offline\") + \" \" + hora});\nmsg.payload = {online: online, desde: hora};\n// saida 2: a cada mudanca, descarta as medidas de latencia anteriores\nflow.set(\"lat\", []);\nreturn [msg, {payload: online ? \"medindo…\" : \"—\"}];",
+        "outputs": 2,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -480,14 +463,11 @@
             ],
             [
                 "ui_historico"
-            ],
-            [
-                "link_telegram"
             ]
         ],
         "name": "estado e histórico",
-        "func": "// {estado: \"ALARME\"|\"NORMAL\", mag, limiar, n, ts}\n//  saida 1: indicador (cartao vermelho/verde)\n//  saida 2: tabela do historico (lista completa, mais recente primeiro)\n//  saida 3: texto para o Telegram (so em alarme NOVO)\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null || !d.estado) return null;\n\n// hora: a da placa se o NTP ja sincronizou; senao, a de chegada aqui\nconst daPlaca = typeof d.ts === \"number\" && d.ts > 1e12;\nconst quando = new Date(daPlaca ? d.ts : Date.now());\nconst hora = quando.toLocaleString(\"pt-BR\");\n\nconst indicador = {payload: {estado: d.estado, mag: d.mag, limiar: d.limiar, hora: hora}};\n\n// A placa republica o estado a cada (re)conexao (W-09). So entra no\n// historico o que for NOVO: outro numero de alarme ou outro estado.\nconst chave = d.n + \":\" + d.estado;\nconst ultima = flow.get(\"ultimaChave\", \"arquivo\");\nif (chave === ultima) return [indicador, null, null];\nflow.set(\"ultimaChave\", chave, \"arquivo\");\n\n// Republicacao de NORMAL com n = 0 (placa reiniciou): nao e evento\nif (d.estado === \"NORMAL\" && d.n === 0) return [indicador, null, null];\n\nconst hist = flow.get(\"historico\", \"arquivo\") || [];\nhist.unshift({\n    \"Data e hora\": hora + (daPlaca ? \"\" : \" *\"),\n    \"Evento\": d.estado === \"ALARME\" ? \"⚠ Impacto\" : \"Fim do alarme\",\n    \"|a| (g)\": Number(d.mag).toFixed(2),\n    \"Limiar (g)\": Number(d.limiar).toFixed(2),\n    \"Nº\": d.n\n});\nwhile (hist.length > 50) hist.pop();\nflow.set(\"historico\", hist, \"arquivo\");\n\nlet telegram = null;\nif (d.estado === \"ALARME\") {\n    telegram = {payload: \"⚠️ Impacto detectado: \" + Number(d.mag).toFixed(2).replace(\".\", \",\") +\n        \" g às \" + quando.toLocaleTimeString(\"pt-BR\") + \" (limiar \" +\n        Number(d.limiar).toFixed(2).replace(\".\", \",\") + \" g, alarme nº \" + d.n + \")\"};\n}\nreturn [indicador, {payload: hist}, telegram];",
-        "outputs": 3,
+        "func": "// {estado: \"ALARME\"|\"NORMAL\", mag, limiar, n, ts}\n//  saida 1: indicador (cartao vermelho/verde)\n//  saida 2: tabela do historico (lista completa, mais recente primeiro)\nconst d = msg.payload;\nif (typeof d !== \"object\" || d === null || !d.estado) return null;\n\n// hora: a da placa se o NTP ja sincronizou; senao, a de chegada aqui\nconst daPlaca = typeof d.ts === \"number\" && d.ts > 1e12;\nconst quando = new Date(daPlaca ? d.ts : Date.now());\nconst hora = quando.toLocaleString(\"pt-BR\");\n\nconst indicador = {payload: {estado: d.estado, mag: d.mag, limiar: d.limiar, hora: hora}};\n\n// A placa republica o estado a cada (re)conexao (W-09). So entra no\n// historico o que for NOVO: outro numero de alarme ou outro estado.\nconst chave = d.n + \":\" + d.estado;\nconst ultima = flow.get(\"ultimaChave\", \"arquivo\");\nif (chave === ultima) return [indicador, null];\nflow.set(\"ultimaChave\", chave, \"arquivo\");\n\n// Republicacao de NORMAL com n = 0 (placa reiniciou): nao e evento\nif (d.estado === \"NORMAL\" && d.n === 0) return [indicador, null];\n\nconst hist = flow.get(\"historico\", \"arquivo\") || [];\nhist.unshift({\n    \"Data e hora\": hora + (daPlaca ? \"\" : \" *\"),\n    \"Evento\": d.estado === \"ALARME\" ? \"⚠ Impacto\" : \"Fim do alarme\",\n    \"|a| (g)\": Number(d.mag).toFixed(2),\n    \"Limiar (g)\": Number(d.limiar).toFixed(2),\n    \"Nº\": d.n\n});\nwhile (hist.length > 50) hist.pop();\nflow.set(\"historico\", hist, \"arquivo\");\nreturn [indicador, {payload: hist}];",
+        "outputs": 2,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -765,66 +745,5 @@
         "className": "",
         "value": "payload",
         "valueType": "msg"
-    },
-    {
-        "id": "bot_telegram",
-        "type": "telegram bot",
-        "botname": "alarme_ufabc_bot",
-        "usernames": "",
-        "chatids": "",
-        "baseapiurl": "",
-        "testenvironment": false,
-        "updatemode": "none",
-        "addressfamily": "4",
-        "pollinterval": "300",
-        "usesocks": false,
-        "sockshost": "",
-        "socksprotocol": "socks5",
-        "socksport": "6667",
-        "socksusername": "anonymous",
-        "sockspassword": "",
-        "bothost": "",
-        "botpath": "",
-        "localbotport": "8443",
-        "publicbotport": "8443",
-        "privatekey": "",
-        "certificate": "",
-        "useselfsignedcertificate": false,
-        "sslterminated": false,
-        "verboselogging": false
-    },
-    {
-        "id": "link_telegram",
-        "type": "function",
-        "z": "aba_alarme",
-        "x": 880,
-        "y": 260,
-        "wires": [
-            [
-                "tg_envia"
-            ]
-        ],
-        "name": "Telegram (limite 30 s)",
-        "func": "// Recebe um texto (alarme ou online/offline) e monta a mensagem do Telegram.\n// Limite: no maximo 1 aviso de IMPACTO a cada 30 s. Os impactos suprimidos\n// sao contados e citados no proximo aviso (nao somem em silencio).\n// Avisos de placa online/offline passam sempre.\nconst chat = env.get(\"TELEGRAM_CHAT\");\nif (!chat || chat === \"0\") {\n    node.status({fill: \"red\", shape: \"ring\", text: \"sem chat_id (telegram.json)\"});\n    return null;\n}\nconst texto = String(msg.payload);\nconst ehImpacto = texto.indexOf(\"Impacto\") >= 0;\nlet saida = texto;\nif (ehImpacto) {\n    const agora = Date.now();\n    const ultimo = context.get(\"ultimoEnvio\") || 0;\n    if (agora - ultimo < 30000) {\n        const n = (context.get(\"suprimidos\") || 0) + 1;\n        context.set(\"suprimidos\", n);\n        node.status({fill: \"yellow\", shape: \"ring\", text: n + \" suprimido(s) (limite 30 s)\"});\n        return null;\n    }\n    const sup = context.get(\"suprimidos\") || 0;\n    if (sup > 0) saida += \"\\n(+\" + sup + \" impacto(s) nos últimos 30 s sem aviso)\";\n    context.set(\"suprimidos\", 0);\n    context.set(\"ultimoEnvio\", agora);\n}\nnode.status({fill: \"green\", shape: \"dot\", text: \"enviado \" + new Date().toLocaleTimeString(\"pt-BR\")});\nreturn {payload: {chatId: Number(chat), type: \"message\", content: saida}};",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": []
-    },
-    {
-        "id": "tg_envia",
-        "type": "telegram sender",
-        "z": "aba_alarme",
-        "x": 1100,
-        "y": 260,
-        "wires": [
-            []
-        ],
-        "name": "envia ao Telegram",
-        "bot": "bot_telegram",
-        "haserroroutput": false,
-        "outputs": 1
     }
 ]
