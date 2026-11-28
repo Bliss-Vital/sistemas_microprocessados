@@ -8,6 +8,8 @@
   - a SENHA e digitada no campo; nunca fica neste arquivo
   - assina sensor/eq01/{alarme,status,accel/xyz,threshold/ack}
   - publica o limiar em config/eq01/threshold (retido)
+  - visual em estilo "dashboard" (lateral roxa, cartoes arredondados);
+    nada vem da internet: fontes do sistema e icones SVG embutidos
 ====================================================================== -->
 <html lang="pt-BR">
 <head>
@@ -16,93 +18,330 @@
 <title>Alarme de Impacto</title>
 <style>
   :root {
-    --fundo: #f4f6f8; --cartao: #ffffff; --texto: #1d2733; --suave: #5b6b7c;
-    --borda: #d8dee5; --verde: #2e7d32; --vermelho: #c62828; --cinza: #78909c;
-    --azul: #1565c0;
+    --palco: #c4cadf; --moldura: rgba(255,255,255,.35); --painel: #ffffff; --painel2: #fbfbfe;
+    --texto: #3d3766; --suave: #9b98b8; --borda: #ececf4; --campo: #f0f0f6;
+    --roxo: #6d5fb8; --roxo2: #574a9f; --roxo3: #8b80d3; --roxo-claro: #ece9fb;
+    --rosa: #f2709c; --rosa2: #ff9ab9; --rosa-claro: #ffe3ec;
+    --verde: #22b55e; --vermelho: #e5484d; --cinza: #b3b0c9;
+    --sombra: 0 18px 40px -18px rgba(70, 55, 150, .45);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --fundo: #11161c; --cartao: #1a222b; --texto: #e6edf3; --suave: #93a4b5;
-            --borda: #2c3845; --verde: #43a047; --vermelho: #e53935; --cinza: #607d8b;
-            --azul: #64b5f6; }
+    :root {
+      --palco: #14121e; --moldura: rgba(255,255,255,.04); --painel: #1f1c30; --painel2: #24203a;
+      --texto: #ece9ff; --suave: #9893bd; --borda: #312c4a; --campo: #2c2745;
+      --roxo-claro: #332c57; --rosa-claro: #4a2335; --cinza: #5d5880;
+      --sombra: 0 18px 40px -18px rgba(0, 0, 0, .7);
+    }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--fundo); color: var(--texto);
-         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
-  h1 { font-size: 1.25rem; margin: 4px 0 0; }
-  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 14px; }
-  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  input, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda);
-                  background: var(--fundo); color: var(--texto); }
-  input[type=text], input[type=password] { flex: 1 1 140px; min-width: 0; }
-  button { background: var(--azul); color: #fff; border: none; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
-  .pequeno { font-size: .85rem; color: var(--suave); }
-  #estado { text-align: center; color: #fff; border-radius: 12px; padding: 26px 12px;
-            font-size: 2.2rem; font-weight: 700; letter-spacing: .04em; background: var(--cinza);
-            transition: background .2s; }
-  #estado small { display: block; font-size: .95rem; font-weight: 400; letter-spacing: 0; opacity: .9; }
-  #estado.normal { background: var(--verde); }
-  #estado.alarme { background: var(--vermelho); animation: pisca 1s infinite; }
-  @keyframes pisca { 50% { filter: brightness(1.25); } }
-  .numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
-  .numeros b { display: block; font-size: 1.5rem; }
-  .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cinza); }
+  body { margin: 0; background: var(--palco); color: var(--texto);
+         font: 15px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: none; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  /* ---------- moldura geral ---------- */
+  .palco { min-height: 100vh; padding: 36px 24px; display: grid; grid-template-columns: minmax(0, 1fr);
+           place-items: center; }
+  .moldura { width: 100%; max-width: 1200px; padding: 20px; border-radius: 42px;
+             background: var(--moldura); border: 1px solid rgba(255,255,255,.55); }
+  .app { display: grid; grid-template-columns: 108px minmax(0, 1fr) 300px; background: var(--painel);
+         border-radius: 30px; overflow: hidden; box-shadow: var(--sombra); }
+
+  /* ---------- lateral roxa ---------- */
+  .lateral { margin: 20px 0 20px 20px; background: var(--roxo); border-radius: 26px; color: #fff;
+             display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0; }
+  .lateral a, .lateral button { width: 52px; height: 52px; display: grid; place-items: center;
+             border-radius: 16px; color: rgba(255,255,255,.85); background: transparent; text-decoration: none; }
+  .lateral a:hover, .lateral button:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .lateral .ativo { background: var(--roxo2); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .lateral .sino { border: 1.5px solid rgba(255,255,255,.35); border-radius: 50%; width: 46px; height: 46px; }
+  .lateral hr { width: 56px; border: 0; border-top: 1px solid rgba(255,255,255,.2); margin: 6px 0 10px; }
+  .lateral .fim { margin-top: auto; }
+
+  /* ---------- centro ---------- */
+  .conteudo { padding: 28px 26px 30px; min-width: 0; }
+  .topo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .titulo { margin-right: auto; }
+  .titulo small { color: var(--suave); font-size: .85rem; }
+  .titulo h1 { margin: 0; font-size: 1.4rem; font-weight: 700; }
+  .login { display: flex; align-items: center; gap: 6px; background: var(--campo); border-radius: 16px;
+           padding: 6px 6px 6px 12px; flex: 0 1 420px; min-width: 0; }
+  .login input { border: 0; background: transparent; outline: none; min-width: 0; flex: 1 1 90px; padding: 6px 4px; }
+  .login input::placeholder { color: var(--suave); }
+  .login .sep { width: 1px; align-self: stretch; background: var(--borda); margin: 4px 0; }
+  .login button { background: var(--roxo); color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 600; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; position: relative;
+            background: var(--roxo-claro); color: var(--roxo); }
+  .avatar .ponto { position: absolute; right: 0; bottom: 1px; border: 2px solid var(--painel); }
+  .conexao { color: var(--suave); font-size: .82rem; margin: 0 0 18px; }
+
+  .grade { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; }
+
+  /* cartao roxo principal (grafico) */
+  .visao { background: linear-gradient(160deg, var(--roxo3) -20%, var(--roxo) 35%, var(--roxo2)); color: #fff;
+           border-radius: 28px; box-shadow: var(--sombra); overflow: hidden; display: flex; flex-direction: column; }
+  .visao header { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 4px; }
+  .visao h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  .etiqueta { border: 1px solid rgba(255,255,255,.4); border-radius: 12px; padding: 4px 12px; font-size: .78rem; }
+  #grafico { width: 100%; height: 150px; display: block; }
+  .eixo { display: flex; justify-content: space-between; padding: 2px 24px 14px; font-size: .75rem; opacity: .75; }
+  .eixo .agora { background: #fff; color: var(--roxo2); border-radius: 10px; padding: 1px 9px; font-weight: 700; opacity: 1; }
+  .metricas { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; text-align: center;
+              background: rgba(0,0,0,.08); padding: 0 10px; margin-top: auto; }
+  .metricas div { padding: 18px 6px 20px; }
+  .metricas small { display: block; font-size: .75rem; opacity: .8; }
+  .metricas b { display: block; font-size: 1.55rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+  .metricas span { font-size: .78rem; opacity: .8; }
+  .metricas .meio { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); border-bottom: 0;
+                    border-radius: 22px 22px 0 0; padding-top: 22px; }
+  .metricas .meio b { font-size: 1.85rem; }
+
+  /* coluna da direita do centro */
+  .pilha { display: grid; gap: 22px; grid-template-rows: auto 1fr; }
+  .cartao-cor { border-radius: 26px; color: #fff; padding: 18px; position: relative; overflow: hidden;
+                box-shadow: var(--sombra); }
+  .selo { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; flex: none;
+          background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); }
+  .selo svg.i { width: 26px; height: 26px; }
+  #cartaoPlaca { background: var(--roxo); display: flex; align-items: center; gap: 16px; }
+  #cartaoPlaca b { display: block; font-size: 1.1rem; }
+  #cartaoPlaca small { opacity: .8; }
+  #cartaoPlaca .ponto { border: 2px solid rgba(255,255,255,.7); margin-right: 4px; }
+
+  #estado { background: linear-gradient(160deg, #c9c6db, var(--cinza)); display: flex; flex-direction: column;
+            min-height: 230px; transition: background .3s; }
+  #estado.normal { background: linear-gradient(160deg, #3ccf8e, #1f9e64); }
+  #estado.alarme { background: linear-gradient(160deg, var(--rosa2), var(--rosa) 55%, #e0457c);
+                   animation: pisca 1s infinite; }
+  @keyframes pisca { 50% { filter: brightness(1.18) saturate(1.2); } }
+  #estado .cabeca { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1;
+                    margin: -18px -18px 0; padding: 18px; background: rgba(255,255,255,.14);
+                    border-radius: 0 0 22px 22px; }
+  #estado .cabeca b { font-size: 1.1rem; }
+  #estado .corpo { margin-top: auto; position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 10px; }
+  #estado .corpo div { margin-right: auto; }
+  #estadoTitulo { font-size: 2.1rem; font-weight: 700; letter-spacing: .02em; line-height: 1.1; }
+  #estadoDetalhe { font-size: .85rem; opacity: .92; }
+  #estado .onda { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; opacity: .2; }
+  #estado .circulo { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; }
+  #estado .circulo svg.i { width: 18px; height: 18px; }
+
+  /* tres cartoes de baixo */
+  .baixo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 52px; }
+  .mini { background: var(--painel); border-radius: 26px; padding: 44px 18px 18px; text-align: center; position: relative;
+          box-shadow: 0 14px 34px -16px rgba(70,55,150,.35); border: 1px solid var(--borda); }
+  .mini .selo { position: absolute; top: -32px; left: 50%; transform: translateX(-50%); background: var(--roxo);
+                color: #fff; border: 0; box-shadow: 0 10px 22px -8px rgba(109,95,184,.8); }
+  .mini h3 { margin: 0; font-size: 1.05rem; }
+  .mini .sub { color: var(--suave); font-size: .8rem; margin: 2px 0 14px; }
+  .mini .rotulos { display: flex; justify-content: space-between; font-size: .82rem; font-weight: 600; margin-bottom: 6px; }
+  .barra { height: 6px; border-radius: 6px; background: var(--borda); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--verde); border-radius: 6px; transition: width .2s; }
+  .barra i.alto { background: var(--rosa); }
+  .mini .pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px;
+              font-size: .76rem; color: var(--suave); text-align: left; }
+  .pilula { background: var(--rosa-claro); color: var(--rosa); border-radius: 12px; padding: 5px 11px;
+            font-weight: 600; font-size: .74rem; white-space: nowrap; }
+  .pilula.roxa { background: var(--roxo-claro); color: var(--roxo); }
+  button.pilula { border: 0; }
+  input[type=range] { width: 100%; accent-color: var(--roxo); margin: 0; }
+
+  /* ---------- lateral direita ---------- */
+  .direita { background: var(--painel2); border-left: 1px solid var(--borda); padding: 28px 22px;
+             display: flex; flex-direction: column; min-width: 0; }
+  .direita header { display: flex; align-items: center; gap: 10px; color: var(--roxo); }
+  .direita header h2 { margin: 0; font-size: 1.1rem; color: var(--texto); margin-right: auto; }
+  .link { background: none; color: var(--roxo); font-size: .78rem; font-weight: 600; padding: 0; }
+  .abas { display: grid; grid-template-columns: 1fr 1fr; background: var(--campo); border-radius: 16px; padding: 5px; margin: 20px 0 14px; }
+  .abas button { background: transparent; color: var(--suave); border-radius: 12px; padding: 8px; font-weight: 600; font-size: .85rem; }
+  .abas button.ativo { background: var(--roxo); color: #fff; }
+  #historico { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 360px; flex: 1 1 auto; }
+  #historico li { display: flex; align-items: center; gap: 12px; padding: 9px 2px; }
+  #historico .ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none;
+                    background: var(--roxo-claro); color: var(--roxo); }
+  #historico .ico svg.i { width: 18px; height: 18px; }
+  #historico li.alarme .ico { background: var(--rosa-claro); color: var(--rosa); }
+  #historico li b { display: block; font-size: .84rem; font-weight: 600; line-height: 1.25; }
+  #historico li.alarme b { color: var(--rosa); }
+  #historico li small { color: var(--suave); font-size: .72rem; font-variant-numeric: tabular-nums; }
+  #historico.so-alarmes li:not(.alarme) { display: none; }
+  .vazio { color: var(--suave); font-size: .82rem; text-align: center; padding: 18px 0; }
+  .servidor { border-top: 1px solid var(--borda); margin-top: 16px; padding-top: 18px; }
+  .caixa { background: var(--campo); border-radius: 18px; padding: 14px; margin-top: 14px; font-size: .8rem;
+           display: grid; gap: 8px; }
+  .caixa div { display: flex; justify-content: space-between; gap: 8px; }
+  .caixa span { color: var(--suave); }
+  .caixa b { font-weight: 600; text-align: right; word-break: break-all; }
+
+  .ponto { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--cinza); vertical-align: middle; }
   .ponto.ok { background: var(--verde); } .ponto.mal { background: var(--vermelho); }
-  canvas { width: 100%; height: 120px; display: block; }
-  input[type=range] { flex: 1 1 200px; padding: 0; }
-  ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
-  li { padding: 6px 2px; border-bottom: 1px solid var(--borda); font-variant-numeric: tabular-nums; }
-  li.alarme { color: var(--vermelho); font-weight: 600; }
-  @media (max-width: 480px) { .numeros b { font-size: 1.2rem; } #estado { font-size: 1.8rem; } }
+
+  /* ---------- telas menores ---------- */
+  @media (max-width: 1150px) {
+    .app { grid-template-columns: 108px minmax(0, 1fr); }
+    .direita { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--borda); }
+  }
+  @media (max-width: 820px) {
+    .palco { padding: 16px; }
+    .moldura { padding: 0; border: 0; background: none; }
+    .app { grid-template-columns: minmax(0, 1fr); border-radius: 24px; }
+    .lateral { flex-direction: row; justify-content: space-around; margin: 12px 12px 0; padding: 8px; gap: 4px; }
+    .lateral a, .lateral button { width: 44px; height: 44px; }
+    .lateral .sino { width: 40px; height: 40px; }
+    .lateral hr { display: none; }
+    .lateral .fim { margin-top: 0; }
+    .conteudo { padding: 20px 16px; }
+    .direita { padding: 22px 16px; }
+    .grade, .baixo { grid-template-columns: minmax(0, 1fr); }
+    .baixo { gap: 48px; margin-top: 50px; }
+    .login { flex-basis: 100%; }
+    .metricas b { font-size: 1.25rem; } .metricas .meio b { font-size: 1.5rem; }
+    #estado { min-height: 190px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Alarme de impacto · equipe <span id="eq">eq01</span></h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-casa" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-pulso" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-placa" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+  <symbol id="i-raio" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-medidor" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-som" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+  <symbol id="i-servidor" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+  <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="m10 8 4 4-4 4"/></symbol>
+</svg>
 
-  <section class="cartao">
-    <div class="linha">
-      <input id="usuario" type="text" value="pagina" autocomplete="username" aria-label="Usuário">
-      <input id="senha" type="password" placeholder="senha do usuário pagina" autocomplete="current-password" aria-label="Senha">
-      <button id="conectar">Conectar</button>
+<div class="palco">
+<div class="moldura">
+<div class="app">
+
+  <!-- lateral roxa: atalhos para as partes da pagina -->
+  <nav class="lateral" aria-label="Atalhos">
+    <button class="sino" id="atalhoAvisos" title="Ativar som e avisos"><svg class="i"><use href="#i-sino"/></svg></button>
+    <hr>
+    <a href="#topo" class="ativo" title="Início"><svg class="i"><use href="#i-casa"/></svg></a>
+    <a href="#painelGrafico" title="Gráfico"><svg class="i"><use href="#i-pulso"/></svg></a>
+    <a href="#cartaoLimiar" title="Limiar"><svg class="i"><use href="#i-ajuste"/></svg></a>
+    <a href="#painelHistorico" title="Histórico"><svg class="i"><use href="#i-relogio"/></svg></a>
+    <button class="fim" id="desconectar" title="Desconectar"><svg class="i"><use href="#i-sair"/></svg></button>
+  </nav>
+
+  <main class="conteudo" id="topo">
+    <div class="topo">
+      <div class="titulo">
+        <small>Equipe <span id="eq">eq01</span></small>
+        <h1>Alarme de impacto</h1>
+      </div>
+      <div class="login">
+        <input id="usuario" type="text" value="pagina" autocomplete="username" aria-label="Usuário">
+        <span class="sep"></span>
+        <input id="senha" type="password" placeholder="senha" autocomplete="current-password" aria-label="Senha">
+        <button id="conectar">Conectar</button>
+      </div>
+      <div class="avatar" title="Conexão com o servidor"><svg class="i"><use href="#i-pessoa"/></svg><span class="ponto" id="pontoConexao"></span></div>
     </div>
-    <p class="pequeno" id="conexao">Desconectado. Servidor: <span id="servidor"></span></p>
-  </section>
+    <p class="conexao" id="conexao">Desconectado. Servidor: <span id="servidor"></span></p>
 
-  <section id="estado">—<small>conecte para ver o estado</small></section>
+    <div class="grade">
+      <!-- cartao roxo: grafico + numeros -->
+      <section class="visao" id="painelGrafico">
+        <header><h2>Visão geral</h2><span class="etiqueta">últimos 30 s · g</span></header>
+        <canvas id="grafico"></canvas>
+        <div class="eixo"><span>−30 s</span><span>−25</span><span>−20</span><span>−15</span><span>−10</span><span>−5</span><span class="agora">agora</span></div>
+        <div class="metricas">
+          <div><small>Pico</small><b id="pico">—</b><span>30 s</span></div>
+          <div class="meio"><small>|a| agora</small><b id="mag">—</b><span>magnitude</span></div>
+          <div><small>Limiar</small><b id="limiarAtual">—</b><span>na placa</span></div>
+        </div>
+      </section>
 
-  <section class="cartao numeros">
-    <div><span class="pequeno">Placa</span><b><span class="ponto" id="pontoPlaca"></span> <span id="placa">?</span></b></div>
-    <div><span class="pequeno">|a| agora</span><b id="mag">—</b></div>
-    <div><span class="pequeno">Limiar</span><b id="limiarAtual">—</b></div>
-  </section>
+      <div class="pilha">
+        <section class="cartao-cor" id="cartaoPlaca">
+          <div class="selo"><svg class="i"><use href="#i-placa"/></svg></div>
+          <div><b>Placa ESP32</b><small><span class="ponto" id="pontoPlaca"></span> <span id="placa">?</span></small></div>
+        </section>
 
-  <section class="cartao">
-    <span class="pequeno">Magnitude da aceleração (últimos 30 s, em g)</span>
-    <canvas id="grafico" width="700" height="120"></canvas>
-  </section>
-
-  <section class="cartao">
-    <div class="linha">
-      <label for="limiar">Limiar</label>
-      <input id="limiar" type="range" min="1.2" max="8" step="0.1" value="2.1">
-      <b id="limiarValor">2,1 g</b>
-      <button id="aplicar" disabled>Aplicar</button>
+        <section class="cartao-cor" id="estado">
+          <div class="cabeca">
+            <div class="selo"><svg class="i" id="estadoIcone"><use href="#i-escudo"/></svg></div>
+            <b>Estado do alarme</b>
+          </div>
+          <svg class="onda" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 70 C40 40 70 90 110 55 S180 20 220 50 S270 30 300 10 V100 H0z" fill="#fff"/>
+          </svg>
+          <div class="corpo">
+            <div><span id="estadoTitulo">—</span><br><span id="estadoDetalhe">conecte para ver o estado</span></div>
+            <span class="circulo"><svg class="i"><use href="#i-seta"/></svg></span>
+          </div>
+        </section>
+      </div>
     </div>
-    <p class="pequeno" id="ack">O limiar vai para a placa (retido) e ela confirma.</p>
-  </section>
 
-  <section class="cartao">
-    <div class="linha" style="justify-content:space-between">
-      <b>Histórico</b>
-      <button id="avisos" title="Som e notificação do navegador">Ativar som e avisos</button>
+    <!-- tres cartoes com selo em cima -->
+    <div class="baixo">
+      <section class="mini" id="cartaoLimiar">
+        <div class="selo"><svg class="i"><use href="#i-ajuste"/></svg></div>
+        <h3>Limiar</h3>
+        <p class="sub">faixa aceita 1,2 a 8 g</p>
+        <div class="rotulos"><label for="limiar">Novo valor</label><b id="limiarValor">2,1 g</b></div>
+        <input id="limiar" type="range" min="1.2" max="8" step="0.1" value="2.1">
+        <div class="pe"><span id="ack">Vai retido para a placa, que confirma.</span><button class="pilula roxa" id="aplicar" disabled>Aplicar</button></div>
+      </section>
+
+      <section class="mini">
+        <div class="selo"><svg class="i"><use href="#i-medidor"/></svg></div>
+        <h3>Intensidade</h3>
+        <p class="sub">|a| em relação ao limiar</p>
+        <div class="rotulos"><span>Agora</span><span id="pct">0%</span></div>
+        <div class="barra"><i id="barraMag"></i></div>
+        <div class="pe"><span>Alarmes: <b id="alarmes">—</b></span><span class="pilula" id="pilulaMag">aguardando</span></div>
+      </section>
+
+      <section class="mini">
+        <div class="selo"><svg class="i"><use href="#i-som"/></svg></div>
+        <h3>Som e avisos</h3>
+        <p class="sub">bip e notificação no impacto</p>
+        <div class="rotulos"><span>Situação</span><span id="avisosEstado">desligado</span></div>
+        <div class="barra"><i id="barraAvisos"></i></div>
+        <div class="pe"><span>no celular, só o som</span><button class="pilula" id="avisos" title="Som e notificação do navegador">Ativar</button></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- lateral direita: historico + servidor -->
+  <aside class="direita" id="painelHistorico">
+    <header><svg class="i"><use href="#i-relogio"/></svg><h2>Histórico</h2><button class="link" id="limpar">Limpar</button></header>
+    <div class="abas">
+      <button class="ativo" id="abaTodos">Todos</button>
+      <button id="abaAlarmes">Alarmes</button>
     </div>
     <ul id="historico"></ul>
-  </section>
+    <p class="vazio" id="vazio">Nada por enquanto.</p>
 
-  <p class="pequeno">Servidor do laboratório: Mosquitto 2.0.22 (1883 para a placa, 9001 WebSocket para esta página).</p>
-</main>
+    <div class="servidor">
+      <header><svg class="i"><use href="#i-servidor"/></svg><h2>Servidor</h2></header>
+      <div class="caixa">
+        <div><span>Endereço</span><b id="servidor2">—</b></div>
+        <div><span>Broker</span><b>Mosquitto 2.0.22</b></div>
+        <div><span>Placa</span><b>porta 1883</b></div>
+        <div><span>Esta página</span><b>WebSocket 9001</b></div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+</div>
+</div>
 
 <script src="mqtt.min.js"></script>
 <script>
@@ -116,23 +355,43 @@ const T = {
 const $ = (id) => document.getElementById(id);
 const fmt = (v, c = 2) => Number(v).toFixed(c).replace(".", ",");
 const hora = () => new Date().toLocaleTimeString("pt-BR");
+const icone = (nome) => `<svg class="i"><use href="#i-${nome}"/></svg>`;
 
 // A pagina descobre o servidor pelo endereco de onde foi aberta (igual ao
 // controle-led.html do professor). Aberta como arquivo local: localhost.
 const HOST = location.hostname || "localhost";
 const URL_WS = `ws://${HOST}:9001`;
 $("servidor").textContent = URL_WS;
+$("servidor2").textContent = URL_WS;
 
 let cliente = null, audio = null, avisosLigados = false, ultimoEstado = null;
+let limiarPlaca = null;
 const pontos = [];   // [tempo_ms, mag]
 
 function registrar(texto, alarme = false) {
   const li = document.createElement("li");
-  li.textContent = `${hora()}  ${texto}`;
   if (alarme) li.className = "alarme";
+  li.innerHTML = `<span class="ico">${icone(alarme ? "raio" : "pulso")}</span><div><b></b><small></small></div>`;
+  li.querySelector("b").textContent = texto;
+  li.querySelector("small").textContent = hora();
   $("historico").prepend(li);
   while ($("historico").children.length > 200) $("historico").lastChild.remove();
+  atualizarVazio();
 }
+function atualizarVazio() {
+  const soAlarmes = $("historico").classList.contains("so-alarmes");
+  const n = soAlarmes ? $("historico").querySelectorAll("li.alarme").length : $("historico").children.length;
+  $("vazio").style.display = n ? "none" : "";
+}
+$("abaTodos").onclick = () => {
+  $("historico").classList.remove("so-alarmes");
+  $("abaTodos").classList.add("ativo"); $("abaAlarmes").classList.remove("ativo"); atualizarVazio();
+};
+$("abaAlarmes").onclick = () => {
+  $("historico").classList.add("so-alarmes");
+  $("abaAlarmes").classList.add("ativo"); $("abaTodos").classList.remove("ativo"); atualizarVazio();
+};
+$("limpar").onclick = () => { $("historico").innerHTML = ""; atualizarVazio(); };
 
 function bip() {
   if (!audio) return;
@@ -153,24 +412,32 @@ function notificar(titulo, corpo) {
 $("avisos").onclick = async () => {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (e) {}
   avisosLigados = true;
-  let msg = "Som ligado.";
+  let msg = "Som ligado.", completo = false;
   if ("Notification" in window && window.isSecureContext) {
     const p = await Notification.requestPermission();
-    msg += p === "granted" ? " Notificações ligadas." : " Notificações recusadas pelo navegador.";
+    completo = p === "granted";
+    msg += completo ? " Notificações ligadas." : " Notificações recusadas pelo navegador.";
   } else {
     msg += " Notificações só funcionam em http://localhost (no celular, fica só o som).";
   }
-  $("avisos").textContent = "Som e avisos ligados";
+  $("avisos").textContent = "Ligado";
+  $("avisos").className = "pilula roxa";
+  $("avisosEstado").textContent = completo ? "som + notificação" : "só som";
+  $("barraAvisos").style.width = completo ? "100%" : "50%";
   registrar(msg);
   bip();
 };
+$("atalhoAvisos").onclick = () => $("avisos").onclick();
 
 function mostrarEstado(d) {
   const el = $("estado");
   const alarme = d.estado === "ALARME";
-  el.className = alarme ? "alarme" : "normal";
-  el.innerHTML = (alarme ? "IMPACTO!" : "NORMAL") +
-    `<small>|a| = ${fmt(d.mag)} g · limiar ${fmt(d.limiar)} g · alarmes: ${d.n ?? "—"}</small>`;
+  el.className = "cartao-cor " + (alarme ? "alarme" : "normal");
+  $("estadoTitulo").textContent = alarme ? "IMPACTO!" : "NORMAL";
+  $("estadoDetalhe").textContent = `|a| = ${fmt(d.mag)} g · limiar ${fmt(d.limiar)} g`;
+  $("estadoIcone").innerHTML = `<use href="#i-${alarme ? "raio" : "escudo"}"/>`;
+  $("alarmes").textContent = d.n ?? "—";
+  limiarPlaca = Number(d.limiar);
   $("limiarAtual").textContent = fmt(d.limiar, 1) + " g";
   if (alarme && ultimoEstado !== "ALARME") {
     registrar(`IMPACTO detectado: ${fmt(d.mag)} g (limiar ${fmt(d.limiar)} g)`, true);
@@ -187,20 +454,59 @@ function mostrarPlaca(online) {
   $("pontoPlaca").className = "ponto " + (online ? "ok" : "mal");
 }
 
+function mostrarIntensidade(mag) {
+  const lim = limiarPlaca || Number($("limiar").value);
+  const pct = Math.round((mag / lim) * 100);
+  $("pct").textContent = pct + "%";
+  $("barraMag").style.width = Math.min(100, pct) + "%";
+  $("barraMag").className = pct >= 100 ? "alto" : "";
+  $("pilulaMag").textContent = pct >= 100 ? "acima do limiar" : `faltam ${fmt(Math.max(0, lim - mag), 1)} g`;
+}
+
+// Grafico: area translucida + linha rosa, limiar tracejado, ponto no valor atual
 function desenhar() {
   const cv = $("grafico"), ctx = cv.getContext("2d");
-  const w = cv.width, h = cv.height, agora = Date.now(), janela = 30000;
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const agora = Date.now(), janela = 30000;
   while (pontos.length && agora - pontos[0][0] > janela) pontos.shift();
   ctx.clearRect(0, 0, w, h);
-  const css = getComputedStyle(document.documentElement);
-  const maxG = Math.max(4, ...pontos.map(p => p[1]), Number($("limiar").value) + 0.5);
-  const y = (g) => h - 4 - (g / maxG) * (h - 8);
-  ctx.strokeStyle = css.getPropertyValue("--vermelho"); ctx.setLineDash([6, 4]);
-  ctx.beginPath(); ctx.moveTo(0, y(Number($("limiar").value))); ctx.lineTo(w, y(Number($("limiar").value))); ctx.stroke();
-  ctx.setLineDash([]); ctx.strokeStyle = css.getPropertyValue("--azul"); ctx.lineWidth = 2;
-  ctx.beginPath();
-  pontos.forEach(([t, g], i) => { const x = w - ((agora - t) / janela) * w; i ? ctx.lineTo(x, y(g)) : ctx.moveTo(x, y(g)); });
-  ctx.stroke();
+  const limiar = limiarPlaca || Number($("limiar").value);
+  const maxG = Math.max(4, ...pontos.map(p => p[1]), limiar + 0.5);
+  const y = (g) => h - 6 - (g / maxG) * (h - 24);
+  const x = (t) => w - ((agora - t) / janela) * w;
+
+  ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 1;
+  for (let g = 1; g < maxG; g++) { ctx.beginPath(); ctx.moveTo(0, y(g)); ctx.lineTo(w, y(g)); ctx.stroke(); }
+
+  ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, y(limiar)); ctx.lineTo(w, y(limiar)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "600 11px Segoe UI, system-ui, sans-serif";
+  ctx.fillText(`limiar ${fmt(limiar, 1)} g`, 10, y(limiar) - 6);
+
+  let pico = 0;
+  if (pontos.length > 1) {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(255,255,255,.32)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.beginPath();
+    pontos.forEach(([t, g], i) => { i ? ctx.lineTo(x(t), y(g)) : ctx.moveTo(x(t), y(g)); pico = Math.max(pico, g); });
+    ctx.lineTo(x(pontos[pontos.length - 1][0]), h); ctx.lineTo(x(pontos[0][0]), h); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+
+    ctx.beginPath();
+    pontos.forEach(([t, g], i) => { i ? ctx.lineTo(x(t), y(g)) : ctx.moveTo(x(t), y(g)); });
+    ctx.strokeStyle = "#ff9ab9"; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
+
+    const [tu, gu] = pontos[pontos.length - 1];
+    ctx.beginPath(); ctx.arc(Math.min(x(tu), w - 9), y(gu), 6, 0, 7);
+    ctx.fillStyle = "#f2709c"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
+  }
+  const txtPico = pontos.length ? fmt(pico) + " g" : "—";
+  if ($("pico").textContent !== txtPico) $("pico").textContent = txtPico;
   requestAnimationFrame(desenhar);
 }
 requestAnimationFrame(desenhar);
@@ -210,8 +516,18 @@ $("aplicar").onclick = () => {
   if (!cliente || !cliente.connected) return;
   const v = Number($("limiar").value).toFixed(1);
   cliente.publish(T.limiar, v, { qos: 1, retain: true });
-  $("ack").textContent = `Enviado ${v.replace(".", ",")} g; aguardando a placa confirmar…`;
+  $("ack").textContent = `Enviado ${v.replace(".", ",")} g; aguardando a placa…`;
   registrar(`Limiar enviado: ${v.replace(".", ",")} g`);
+};
+
+function mostrarConexao(ok) { $("pontoConexao").className = "ponto " + (ok ? "ok" : "mal"); }
+
+$("desconectar").onclick = () => {
+  if (!cliente) return;
+  cliente.end(true); cliente = null;
+  $("aplicar").disabled = true; mostrarConexao(false);
+  $("conexao").textContent = "Desconectado. Servidor: " + URL_WS;
+  registrar("Página desconectada");
 };
 
 $("conectar").onclick = () => {
@@ -228,12 +544,12 @@ $("conectar").onclick = () => {
   $("senha").value = "";   // a senha nao fica na tela
   cliente.on("connect", () => {
     $("conexao").textContent = `Conectado a ${URL_WS} como "${$("usuario").value.trim()}".`;
-    $("aplicar").disabled = false;
+    $("aplicar").disabled = false; mostrarConexao(true);
     cliente.subscribe([T.alarme, T.status, T.dados, T.ack, T.limiar], { qos: 1 });
     registrar("Página conectada ao servidor");
   });
   cliente.on("reconnect", () => { $("conexao").textContent = "Reconectando…"; });
-  cliente.on("close", () => { $("aplicar").disabled = true; });
+  cliente.on("close", () => { $("aplicar").disabled = true; mostrarConexao(false); });
   cliente.on("error", (e) => {
     const naoAut = e && (e.code === 4 || e.code === 5 || /not authori|bad user/i.test(String(e.message)));
     $("conexao").textContent = naoAut ? "Usuário ou senha recusados pelo servidor." : "Erro: " + (e && e.message || e);
@@ -245,6 +561,7 @@ $("conectar").onclick = () => {
     if (topico === T.dados && d) {
       $("mag").textContent = fmt(d.mag) + " g";
       pontos.push([Date.now(), Number(d.mag)]);
+      mostrarIntensidade(Number(d.mag));
     } else if (topico === T.alarme && d) {
       mostrarEstado(d);
     } else if (topico === T.status) {
@@ -258,8 +575,9 @@ $("conectar").onclick = () => {
       }
     } else if (topico === T.ack && d) {
       $("ack").textContent = d.aceito
-        ? `✔ Limiar aplicado pela placa: ${fmt(d.limiar, 1)} g`
-        : `✖ A placa recusou o limiar (faixa 1,2–8 g); continua em ${fmt(d.limiar, 1)} g`;
+        ? `✔ Aplicado pela placa: ${fmt(d.limiar, 1)} g`
+        : `✖ Recusado (faixa 1,2–8 g); segue em ${fmt(d.limiar, 1)} g`;
+      limiarPlaca = Number(d.limiar);
       $("limiarAtual").textContent = fmt(d.limiar, 1) + " g";
       registrar($("ack").textContent);
     } else if (topico === T.limiar) {
@@ -269,6 +587,7 @@ $("conectar").onclick = () => {
   });
 };
 $("senha").addEventListener("keydown", (e) => { if (e.key === "Enter") $("conectar").onclick(); });
+atualizarVazio();
 </script>
 </body>
 </html>
