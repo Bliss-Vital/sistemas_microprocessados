@@ -1,127 +1,223 @@
-% =====================================================================
-% relatorio_parte3.tex - relatorio curto (3 a 4 paginas) no formato
-% HardwareX, sobre o que ja foi feito no projeto ate 02/12/2026.
-% Versao longa e completa: relatorio.tex.  Compilar: .\compilar.ps1 relatorio_parte3
-% Titulos em portugues; o titulo oficial HardwareX esta em comentario.
-% =====================================================================
-\documentclass[3p,10pt]{elsarticle}
-\newcommand{\tiporelatorio}{Projeto -- Parte 3}
-\input{hardwarex}
-\geometry{margin=2cm}
-\instrucoesfalse
-\usepackage{xspace}
-\newcommand{\g}{\,g\xspace}
-\setlength{\textfloatsep}{8pt plus 2pt}
-\setlength{\floatsep}{6pt plus 2pt}
-\setlength{\intextsep}{6pt plus 2pt}
-\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
-\makeatletter % titulos de secao mais proximos do texto (cabe em 4 paginas)
-\renewcommand\section{\@startsection{section}{1}{\z@}{10\p@ \@plus 3\p@ \@minus 2\p@}%
-  {5\p@ \@plus 2\p@}{\normalsize\bfseries\boldmath}}
-\makeatother
-\def\bibfont{\footnotesize}
-\setlength{\bibsep}{1pt}
+% !TEX program = pdflatex
+%% ============================================================
+%% Relatório - Sistemas Microprocessados (UFABC)
+%% Projeto principal, parte 3: alarme com histerese, servidor do
+%% laboratório e página de alarme
+%% Modelo HardwareX (Elsevier), o mesmo dos relatórios 1 e 2
+%% Limite: 3 a 4 páginas. Peso: 3 % da nota final. Prazo: 02/12/2026, 23h59
+%% Compilar: .\compilar.ps1 relatorio_parte3
+%% ============================================================
+\documentclass[final,5p,twocolumn]{elsarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\iic}{I\textsuperscript{2}C}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\setlist{nosep,leftmargin=*}
+\raggedbottom
+
+\journal{Sistemas Microprocessados -- UFABC}
+\abstracttitle{Resumo}
+\keywordtitle{Palavras-chave}
 
 \begin{document}
 
 \begin{frontmatter}
-\title{Alarme de impacto conectado de baixo custo com ESP32, acelerômetro MPU6050 e servidor MQTT local}
 
-\author[ufabc]{Júlia Vital\corref{cor}}
-\author[ufabc]{Lyncolhn Neri}
-\author[ufabc]{Cesar Peron}
-\author[ufabc]{Sylvia Gomide}
-\author[ufabc]{Vitor Falcade}
-\cortext[cor]{Autora correspondente. E-mail: julia.vital@aluno.ufabc.edu.br}
-\affiliation[ufabc]{organization={Centro de Engenharia, Modelagem e Ciências Sociais Aplicadas (CECS), Universidade Federal do ABC (UFABC)},
-  state={SP}, country={Brasil}}
+\title{Alarme IoT de impacto -- Parte 3: detecção com histerese, servidor MQTT do laboratório e página de alarme no navegador\\[10pt]
+{\normalsize\normalfont
+Júlia Espírito Santo Vital -- \textit{11202320736 --
+\href{mailto:julia.vital@aluno.ufabc.edu.br}{julia.vital@aluno.ufabc.edu.br}}\\[2pt]
+Lyncolhn Marx Archangelo Neri -- \textit{11202421846 --
+\href{mailto:lyncolhn.marx@aluno.ufabc.edu.br}{lyncolhn.marx@aluno.ufabc.edu.br}}\\[2pt]
+Cesar Henrique Ribeiro Peron -- \textit{11202320480 --
+\href{mailto:cesar.peron@aluno.ufabc.edu.br}{cesar.peron@aluno.ufabc.edu.br}}\\[2pt]
+Sylvia Gomide Gualberto da Silva -- \textit{11201811093 --
+\href{mailto:sylvia.gomide@aluno.ufabc.edu.br}{sylvia.gomide@aluno.ufabc.edu.br}}\\[2pt]
+Vitor Falcade de Souza -- \textit{11201921838 --
+\href{mailto:vitor.falcade@aluno.ufabc.edu.br}{vitor.falcade@aluno.ufabc.edu.br}}\endgraf\vspace*{-1.4cm}}}
 
 \begin{abstract}
-Este trabalho descreve um alarme de impacto conectado, montado com uma placa ESP32
-DevKit~V1, um acelerômetro MPU6050 (GY-521), dois LEDs e um módulo de buzzer. O firmware
-usa três tarefas do FreeRTOS. A amostragem a 100~Hz e a detecção rodam em um núcleo, e a
-comunicação roda no outro. Assim, o alarme local funciona mesmo sem rede. A detecção
-combina um filtro de média móvel exponencial com uma máquina de estados com histerese. O
-mesmo código é compilado na placa e no PC, onde passou em 22 de 22 testes com sinais
-sintéticos, com latência de 30~ms. Os eventos seguem por MQTT até um servidor Mosquitto
-local, com usuários e lista de controle de acesso. O servidor também entrega uma página web
-que mostra o alarme no navegador e no celular, e um painel Node-RED guarda o histórico.
-Uma versão com TLS e autoridade certificadora própria também foi validada. Com a placa
-real, a cadeia sensor--placa--servidor--página já funciona de ponta a ponta. A calibração
-com dados reais e os ensaios de robustez são as próximas etapas.
+Terceira parte de um alarme IoT de impacto. O firmware do ESP32 DevKit
+(ESP32-WROOM-32) passou a usar três tarefas do FreeRTOS ligadas só por
+filas. A leitura do MPU-6050 a 100\,Hz e a decisão de alarme ficam no
+núcleo~1; o Wi-Fi e o MQTT ficam no núcleo~0. A detecção ganhou um filtro
+de média móvel exponencial e uma máquina de estados com histerese,
+confirmação por três amostras e tempo de espera. O mesmo arquivo de
+detecção é compilado na placa e no PC, onde passou em 22 de 22 testes com
+sinais sintéticos, com latência de 30\,ms. A notificação, antes prevista
+pelo Telegram, passou a ser uma página web servida pelo próprio Mosquitto
+2.0.22 do laboratório, com login, controle de acesso por usuário e
+WebSocket, seguindo o roteiro da disciplina. Na placa real, a cadeia
+sensor, ESP32, servidor e página funcionou de ponta a ponta: o comando de
+teste gerou um alarme de 4,29\,g no broker e deixou a página vermelha. A
+calibração com dados reais e os ensaios de robustez ficam para a próxima
+parte.
 \end{abstract}
 
 \begin{keyword}
-Internet das Coisas \sep FreeRTOS \sep histerese \sep máquina de estados \sep Node-RED \sep WebSocket
+ESP32 \sep MPU-6050 \sep MQTT \sep FreeRTOS \sep Histerese \sep WebSocket
 \end{keyword}
+
 \end{frontmatter}
 
-% ---------------------------------------------------------------- Specifications table
-\begin{especificacoes}
-\espec{Nome do hardware}{Alarme de impacto IoT (\texttt{alarme\_iot})}
-\espec{Área temática}{Ferramentas educacionais e alternativas de código aberto à infraestrutura existente}
-\espec{Tipo de hardware}{Engenharia elétrica e ciência da computação}
-\espec{Análogo comercial mais próximo}{Sensores comerciais de vibração e impacto para alarmes, com aplicativo}
-\espec{Licença de código aberto}{CERN-OHL-P-2.0 (hardware) e MIT (firmware, scripts e página)}
-\espec{Custo do hardware}{A levantar; todos os componentes são de prateleira (Seção~\ref{sec:bom})}
-\espec{Repositório dos arquivos-fonte}{Repositório privado da equipe no GitHub; a publicação no Zenodo está prevista para a versão final}
-\end{especificacoes}
+%% ============================================================
+\section*{Tabela de especificações}
+{\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\noindent\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}X@{}}
+\toprule
+\textbf{Hardware} & ESP32 DevKit V1 (ESP32-WROOM-32), módulo GY-521 (MPU-6050), LED vermelho (alarme), LED verde (armado), módulo de buzzer \\
+\textbf{Área} & Sistemas embarcados; Internet das Coisas \\
+\textbf{Tipo} & Nó sensor IoT com alarme local, servidor MQTT local e página web \\
+\textbf{Firmware} & \texttt{alarme\_iot.ino}, \texttt{deteccao.h}, \texttt{mpu6050.h}; PubSubClient 2.8 \cite{pubsubclient} \\
+\textbf{Servidor} & Mosquitto 2.0.22 \cite{mosquitto}: porta 1883 (MQTT) e 9001 (WebSocket e página) \\
+\textbf{Painel} & Página \texttt{alarme.html} e Node-RED \cite{nodered} \\
+\textbf{Licença} & CERN-OHL-P-2.0 (hardware) e MIT (software) \\
+\bottomrule
+\end{tabularx}}
 
-% ---------------------------------------------------------------- Hardware in context
-\section{Hardware em contexto}
-Acelerômetros MEMS de baixo custo, como o MPU6050~\cite{mpu6050_datasheet}, ligados a um
-microcontrolador com Wi-Fi, como o ESP32~\cite{esp32_datasheet}, formam um nó de Internet
-das Coisas. O nó detecta choques, mantém um alarme local e avisa à distância. O protocolo
-MQTT~\cite{mqtt311} e o \emph{broker} Mosquitto~\cite{mosquitto} são o caminho usual para
-levar esses eventos a painéis e páginas web. O projeto segue o roteiro do servidor do
-laboratório da disciplina~\cite{almeida_servidor_lab}. Nesse roteiro, um único Mosquitto
-atende a placa por TCP e o navegador por WebSocket, e ainda entrega a página. Tudo funciona
-na rede local, sem depender da internet.
+%% ============================================================
+\section{Introdução}
 
-% ---------------------------------------------------------------- Hardware description
-\section{Descrição do hardware}
-\textbf{Arquitetura} (Fig.~\ref{fig:arq}a). O MPU6050 é lido por I\textsuperscript{2}C. O
-driver acessa os registradores diretamente~\cite{mpu6050_registradores} e configura escala
-de $\pm 8$\g, filtro digital interno (DLPF) de cerca de 44~Hz, taxa de 100~Hz e leitura dos
-três eixos numa rajada de 6~bytes. O firmware tem três tarefas do FreeRTOS ligadas só por
-filas:
-\begin{itemize}
-  \item \texttt{tarefaSensor} (núcleo~1, 100~Hz com \texttt{vTaskDelayUntil});
-  \item \texttt{tarefaAlarme} (núcleo~1): faz a detecção e aciona o LED e o buzzer;
-  \item \texttt{tarefaMqtt} (núcleo~0): cuida do Wi-Fi e do MQTT, inclusive das reconexões.
-\end{itemize}
-Como a reconexão fica sozinha no núcleo~0, ela nunca atrasa a detecção. Um alarme que
-ocorra sem rede fica na fila e é publicado quando a conexão volta.
+Na Parte~2, o nó sensor virou um cliente MQTT, com o alarme local no
+núcleo~1 e a publicação no núcleo~0. Esta parte trata do que faltava para
+o alarme funcionar como sistema: uma detecção que não dispare por ruído nem
+fique ligando e desligando perto do limiar; um servidor que funcione na
+rede do laboratório, sem depender da internet; e uma forma de avisar o
+usuário. Os objetivos foram: (i)~filtrar o sinal e acrescentar histerese,
+confirmação e tempo de espera à detecção; (ii)~testar essa lógica fora da
+placa, com sinais controlados; (iii)~montar o servidor do laboratório do
+roteiro da disciplina \cite{almeida_servidor_lab}; e (iv)~mostrar o alarme
+numa página no navegador e no celular.
 
-\textbf{Detecção} (Fig.~\ref{fig:arq}b). Cada eixo passa por uma média móvel exponencial,
-$y[n] = y[n-1] + \alpha\,(x[n]-y[n-1])$. Com $\alpha = 0{,}5$ e 100~Hz, a frequência de
-corte é $f_c \approx 11{,}5$~Hz. A detecção usa a magnitude $|a|$, que não depende da
-orientação da placa. O alarme dispara com $N = 3$ amostras seguidas acima de $L = 2{,}5$\g
-e só rearma depois de 3~s e de 10 amostras abaixo de $L - H = 2{,}2$\g. Em seguida vêm 5~s
-de espera. A histerese é limitada para que $L - H$ fique sempre acima de 1,1\g. O limiar
-recebido pela rede só é aceito entre 1,2 e 8\g e fica guardado na memória não volátil
-(NVS). Esses parâmetros são os iniciais, que ainda serão ajustados com dados reais. A lógica
-(\texttt{deteccao.h}) é C++ puro: o mesmo arquivo roda na placa, nos testes e no simulador.
+%% ============================================================
+\section{Fundamentação}
 
-\begin{figure}[htbp]
+\textbf{Filtro.} Cada eixo passa por uma média móvel exponencial (EMA),
+\begin{equation}
+y[n] = y[n-1] + \alpha\,\bigl(x[n]-y[n-1]\bigr),
+\label{eq:ema}
+\end{equation}
+cuja frequência de corte é
+$f_c = \tfrac{f_s}{2\pi}\arccos\!\bigl(1-\tfrac{\alpha^2}{2(1-\alpha)}\bigr)$.
+Com $\alpha = 0{,}5$ e $f_s = 100$\,Hz, $f_c \approx 11{,}5$\,Hz: o ruído
+de alta frequência é atenuado, e um choque de cerca de 50\,ms passa. A
+decisão usa a magnitude $|a| = \sqrt{a_x^2+a_y^2+a_z^2}$, que não depende
+da orientação da placa.
+
+\textbf{Histerese.} Com um só limiar $L$, um sinal que oscila em torno
+dele gera vários alarmes seguidos. Com histerese, o alarme liga acima de
+$L$ e só desliga abaixo de $L-H$. Nesse intervalo, o estado anterior é
+mantido.
+
+\textbf{MQTT no navegador.} Uma página não abre conexão TCP pura, então
+não fala MQTT direto na porta 1883. O Mosquitto resolve isso com uma
+segunda porta, que transporta o mesmo MQTT dentro de WebSocket
+\cite{mqtt311,almeida_servidor_lab}. Na série 2.0, a opção
+\texttt{http\_dir} faz o próprio broker entregar a página; a série 2.1
+removeu esse recurso.
+
+%% ============================================================
+\section{Hardware}
+
+A montagem foi refeita com os pinos da Tab.~\ref{tab:pinos}. O LED
+``armado'' ficou no GPIO27, porque os GPIO 34 a 39 do ESP32 só funcionam
+como entrada e não acendem LED. O buzzer da equipe é um módulo que aciona
+em nível baixo. Por isso, o firmware gera o tom de 2,7\,kHz por PWM com a
+saída invertida, e o pino fica em nível alto (buzzer quieto) fora do
+alarme. O PWM só é reprogramado quando o estado muda, pois reprogramá-lo a
+cada amostra deixava o som picotado.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Ligação do circuito.}
+\label{tab:pinos}
+\begin{tabularx}{\columnwidth}{@{}llX@{}}
+\toprule
+Componente & ESP32 & Observação \\
+\midrule
+GY-521 VCC / GND & 3V3 / GND & nunca 5\,V \\
+GY-521 SDA / SCL & GPIO21 / 22 & \iic{}, endereço 0x68 \\
+LED vermelho & GPIO4 & alarme; resistor ao GND \\
+LED verde & GPIO27 & armado; resistor ao GND \\
+Módulo de buzzer & GPIO5 & aciona com 0; PWM invertido \\
+Botão (opcional) & GPIO33 & silenciar; \emph{pull-up} \\
+LED azul da placa & GPIO2 & MQTT conectado \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\section{Firmware}
+
+O \texttt{alarme\_iot.ino} tem três tarefas do FreeRTOS que se comunicam
+só por filas, sem variáveis compartilhadas (Fig.~\ref{fig:arq}). A
+\texttt{tarefaSensor} (núcleo~1, prioridade~3) lê o MPU-6050 a cada 10\,ms
+com \texttt{vTaskDelayUntil}. O driver próprio configura, direto nos
+registradores \cite{mpu6050_registradores}: escala de $\pm 8$\,g, filtro
+interno de cerca de 44\,Hz, taxa de 100\,Hz e leitura dos três eixos numa
+rajada de 6 bytes. A \texttt{tarefaAlarme} (núcleo~1, prioridade~2) roda a
+detecção e aciona o LED e o buzzer. A \texttt{tarefaMqtt} (núcleo~0) cuida
+do Wi-Fi e do MQTT. Como a reconexão fica isolada no núcleo~0, ela nunca
+atrasa a detecção. Um alarme ocorrido sem rede fica na fila e é publicado
+quando a conexão volta.
+
+\begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=4mm and 5mm,
-  b/.style={draw,rounded corners,align=center,font=\scriptsize,minimum height=7mm,fill=gray!6},
-  s/.style={-{Stealth},thick}]
-  \node[b] (imu) {MPU6050};
-  \node[b,right=6mm of imu] (esp) {ESP32\\FreeRTOS};
-  \node[b,below=of esp] (loc) {LEDs D4/D27\\buzzer D5};
-  \node[b,right=7mm of esp,fill=blue!6] (mq) {Mosquitto\\2.0.22};
-  \node[b,above right=1mm and 6mm of mq] (nr) {Node-RED};
-  \node[b,below right=1mm and 6mm of mq] (pg) {\texttt{alarme.html}};
-  \draw[s] (imu) -- (esp); \draw[s] (esp) -- (loc);
-  \draw[s,<->] (esp) -- node[above,font=\tiny]{1883} (mq);
-  \draw[s,<->] (mq.east) -- (nr.west);
-  \draw[s,<->] (mq.east) -- (pg.west);
-  \node[font=\scriptsize\bfseries,anchor=north west] at ([xshift=-2mm,yshift=9mm]imu.north west) {(a)};
-\end{tikzpicture}\hspace{6mm}%
-\begin{tikzpicture}[>=Stealth,node distance=7mm and 18mm,
-  e/.style={draw,rounded corners,minimum width=15mm,minimum height=6mm,font=\scriptsize\bfseries},
+\begin{tikzpicture}[font=\scriptsize,
+  bx/.style={draw,rounded corners=2pt,align=center,minimum height=7mm,inner sep=2pt},
+  ar/.style={-{Stealth[length=4pt]}}]
+\node[bx,fill=blue!8] (mpu) {MPU-\\6050};
+\node[bx,fill=orange!12,right=2.5mm of mpu] (sen) {\texttt{tarefa}\\\texttt{Sensor}\\núcleo 1};
+\node[bx,fill=orange!12,right=4mm of sen] (alm) {\texttt{tarefa}\\\texttt{Alarme}\\núcleo 1};
+\node[bx,fill=red!10,below=4mm of alm] (loc) {LEDs e\\buzzer};
+\node[bx,fill=green!10,right=4mm of alm] (mq) {\texttt{tarefa}\\\texttt{Mqtt}\\núcleo 0};
+\node[bx,fill=violet!10,below=4mm of mq] (brk) {Mosquitto};
+\draw[ar] (mpu) -- (sen);
+\draw[ar] (sen) -- (alm);
+\draw[ar] (alm) -- (loc);
+\draw[ar] (alm) -- (mq);
+\draw[ar] ([xshift=-2mm]mq.south) -- ([xshift=-2mm]brk.north);
+\draw[ar] ([xshift=2mm]brk.north) -- node[right]{limiar} ([xshift=2mm]mq.south);
+\end{tikzpicture}
+\caption{Tarefas do firmware, ligadas por filas do FreeRTOS. O alarme local não depende da rede.}
+\label{fig:arq}
+\end{figure}
+
+\textbf{Detecção.} A lógica fica no \texttt{deteccao.h}, em C++ puro, sem
+dependências do Arduino. O mesmo arquivo é compilado na placa, nos testes
+do PC e no simulador da placa. A máquina de estados (Fig.~\ref{fig:estados})
+passa de NORMAL a SUSPEITA quando $|a| > L$. Só dispara o ALARME se o sinal
+ficar acima de $L$ por $N = 3$ amostras seguidas (30\,ms); um pico mais
+curto volta a NORMAL. O ALARME dura no mínimo 3\,s e só termina depois de
+$M = 10$ amostras seguidas abaixo de $L-H$. Em seguida vêm 5\,s de ESPERA,
+em que nenhum alarme novo é aceito, para que uma batida com quique não gere
+vários alarmes. Os valores iniciais são $L = 2{,}5$\,g e $H = 0{,}3$\,g. A
+histerese é limitada para que $L-H$ fique sempre acima de 1,1\,g, ou seja,
+do repouso (1\,g) mais uma folga; sem isso, um limiar baixo faria o alarme
+nunca rearmar.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,node distance=8mm and 26mm,
+  e/.style={draw,rounded corners,minimum width=16mm,minimum height=6mm,font=\scriptsize\bfseries},
   r/.style={font=\tiny,align=center}]
   \node[e,fill=green!12] (n) {NORMAL};
   \node[e,fill=yellow!20,right=of n] (su) {SUSPEITA};
@@ -131,185 +227,171 @@ recebido pela rede só é aceito entre 1,2 e 8\g e fica guardado na memória nã
   \draw[->] (su) -- node[r,right]{$N$ amostras} (a);
   \draw[->] (su.north) to[bend right=30] node[r,above]{pico curto} (n.north);
   \draw[->] (a) -- node[r,below]{$M$ abaixo de $L{-}H$} (es);
-  \draw[->] (es) -- node[r,left]{espera} (n);
-  \node[font=\scriptsize\bfseries,anchor=north west] at ([xshift=-2mm,yshift=9mm]n.north west) {(b)};
+  \draw[->] (es) -- node[r,left]{5\,s} (n);
 \end{tikzpicture}
-\caption{(a) Arquitetura: o alarme local não depende da rede; a porta 1883 atende a placa e
-o Node-RED, e a porta 9001 (WebSocket) atende o navegador. (b) Máquina de estados da detecção.}
-\label{fig:arq}
+\caption{Máquina de estados da detecção (\texttt{deteccao.h}).}
+\label{fig:estados}
 \end{figure}
 
-\textbf{Comunicação e servidor.} A placa publica \texttt{sensor/eq01/accel/xyz} a 10~Hz e
-os tópicos retidos \texttt{sensor/eq01/alarme} e \texttt{sensor/eq01/status}. Este último
-tem \emph{Last Will} \texttt{offline} e \emph{keepalive} de 15~s, de modo que uma queda é
-detectada em até 22,5~s. Ela assina \texttt{config/eq01/threshold}, que traz o limiar, e confirma cada valor em
-\texttt{threshold/ack}. No modo de laboratório, a placa acha o broker, nesta ordem, pelo
-endereço salvo na NVS (comando serial \texttt{broker}), por mDNS ou por um IP de reserva, e
-aceita várias redes Wi-Fi.
+\textbf{MQTT.} A placa publica \texttt{sensor/eq01/accel/xyz} a 10\,Hz e os
+tópicos retidos \texttt{alarme} e \texttt{status}. O \texttt{status} tem
+\emph{Last Will} \texttt{offline} com \emph{keep-alive} de 15\,s, de modo
+que uma queda aparece em até 22,5\,s. A placa assina
+\texttt{config/eq01/threshold}, aceita só limiares entre 1,2 e 8\,g,
+confirma cada valor em \texttt{threshold/ack} e guarda o limiar na memória
+não volátil (NVS). A cada reconexão, ela republica o estado atual, para que
+o \texttt{alarme} retido não fique desatualizado. Na rede do laboratório, o
+IP do notebook muda de uma aula para outra. Por isso, a placa procura o
+broker, nesta ordem, pelo endereço salvo na NVS (comando serial
+\texttt{broker}), por mDNS ou por um IP de reserva, e aceita uma lista de
+redes Wi-Fi.
 
-O servidor é o Mosquitto 2.0.22, com duas portas: 1883 (TCP), para a placa e o Node-RED,
-e 9001 (WebSocket), para o navegador. Com \texttt{http\_dir}, o próprio Mosquitto entrega a
-página; a série 2.1 removeu esse recurso. O acesso anônimo está desligado. Há três usuários (\texttt{esp32}, \texttt{painel} e
-\texttt{pagina}), cada um com sua ACL.
+%% ============================================================
+\section{Ambiente e procedimento}
 
-A página \texttt{alarme.html} descobre o servidor pelo próprio endereço. Num alarme, ela
-fica vermelha, toca um bipe (Web Audio) e mostra uma notificação. A notificação só funciona
-em \texttt{localhost}; no celular ficam o bipe e o visual. A página também ajusta o limiar
-e pode pedir à placa três bipes de teste (\texttt{config/eq01/buzzer}). O painel Node-RED
-mostra gráficos, um medidor, a placa \emph{online}/\emph{offline} e o histórico em disco.
+\textbf{Servidor do laboratório.} Seguindo o roteiro
+\cite{almeida_servidor_lab}, o Mosquitto 2.0.22 roda numa janela do
+notebook, com duas portas: 1883, para a placa e o Node-RED, e 9001
+(WebSocket), para o navegador, com \texttt{http\_dir} entregando a página.
+O acesso anônimo está desligado. Há três usuários (\texttt{esp32},
+\texttt{painel} e \texttt{pagina}), cada um com sua lista de controle de
+acesso (ACL): o \texttt{esp32} só escreve nos tópicos \texttt{sensor/eq01/},
+e só o painel e a página escrevem em \texttt{config/eq01/}.
 
-Antes do servidor do laboratório, a equipe montou e validou um broker seguro, que continua
-disponível como opção de compilação. Ele usa o Mosquitto 2.1.4 na porta 8883, com TLS~1.3,
-autoridade certificadora (CA) própria, cinco usuários e ACL. Senhas e certificados ficam
-fora do repositório.
+\textbf{Página e painel.} A \texttt{alarme.html} descobre o servidor pelo
+próprio endereço, então o mesmo arquivo serve no notebook e no celular. Num
+alarme, ela fica vermelha, toca um bipe (Web Audio) e mostra uma
+notificação. A página também ajusta o limiar e pode pedir à placa três
+bipes de teste. O Node-RED mostra gráficos, a placa \emph{online} ou
+\emph{offline} e o histórico de eventos gravado em disco. O Telegram, que
+estava previsto, saiu do projeto.
 
-\textbf{Como outras pessoas podem usar este hardware:}
-\begin{itemize}
-  \item prática de disciplina que reúne I\textsuperscript{2}C, FreeRTOS, MQTT e segurança de broker;
-  \item alarme de impacto para portas, gabinetes e equipamentos, trocando só o limiar;
-  \item base para monitorar vibração (o comando \texttt{csv} despeja as amostras a 100~Hz);
-  \item servidor IoT 100\% local, acessível pelo navegador de qualquer aparelho da rede.
-\end{itemize}
+\textbf{Broker com TLS.} Antes do servidor do laboratório, a equipe montou
+um broker seguro na porta 8883: Mosquitto 2.1.4, TLS~1.3, autoridade
+certificadora própria, cinco usuários e ACL. Ele continua disponível como
+opção de compilação.
 
-% ---------------------------------------------------------------- Design files / BOM
-\section*{Arquivos de projeto}   % Design files
-Firmware, configuração do servidor, página, fluxo do Node-RED, circuito de simulação e
-testes estão no repositório da equipe, em arquivos de texto editáveis.
+\textbf{Testes em camadas.} A validação foi feita antes na lógica isolada,
+depois no simulador Wokwi, no simulador da placa em Python (que usa o mesmo
+\texttt{deteccao.h}), no painel, no broker e, por fim, na placa. Na placa,
+o comando serial \texttt{teste} injeta um impacto sintético (meio-seno de
++4\,g por 50\,ms), que exercita toda a cadeia sem precisar bater na mesa.
 
-\section{Resumo dos arquivos de projeto}   % Design files summary
-\begin{arquivosprojeto}
-\texttt{firmware/alarme\_iot/} (\texttt{.ino}, \texttt{deteccao.h}, \texttt{mpu6050.h}) & Firmware C++ & MIT & repositório da equipe \\
-\texttt{servidor\_lab/} (\texttt{mosquitto.conf}, \texttt{aclfile}, \texttt{alarme.html}) & Configuração e página & MIT & repositório da equipe \\
-\texttt{nodered/montar\_fluxo.py} & Fluxo do Node-RED & MIT & repositório da equipe \\
-\texttt{wokwi/diagram.json} & Circuito (simulação) & CERN-OHL-P-2.0 & repositório da equipe \\
-\texttt{testes/}, \texttt{simulador/} & Testes e simulador & MIT & repositório da equipe \\
-\end{arquivosprojeto}
-\begin{itemize}[leftmargin=*]
-  \item \texttt{firmware/alarme\_iot/}: tarefas do FreeRTOS, MQTT e NVS (\texttt{.ino}); filtro e máquina de estados sem dependência do Arduino (\texttt{deteccao.h}); driver do MPU6050 pelos registradores (\texttt{mpu6050.h}).
-  \item \texttt{servidor\_lab/}: as duas portas do Mosquitto e a ACL por usuário, em cópias sem senhas, e a página servida na porta 9001.
-  \item \texttt{nodered/montar\_fluxo.py}: gera o fluxo do painel a partir de código legível, sem credenciais.
-  \item \texttt{wokwi/diagram.json}: o mesmo circuito no simulador Wokwi; seus identificadores são os designadores da lista de materiais.
-  \item \texttt{testes/}, \texttt{simulador/}: os 22 testes da detecção, os CSVs dos gráficos e o simulador da placa, que usa a mesma \texttt{deteccao.h}.
-\end{itemize}
+%% ============================================================
+\section{Resultados e discussão}
 
-% ---------------------------------------------------------------- BOM
-\section*{Lista de materiais}   % Bill of materials
-Todos os componentes são de prateleira. Os preços ainda serão levantados.
+A Tab.~\ref{tab:testes} resume os testes. Na lógica isolada, as 22
+verificações passaram: repouso com ruído de até 0,3\,g não gerou alarme, um
+pico de uma só amostra foi ignorado e o impacto de +4\,g foi detectado em
+30\,ms. A Fig.~\ref{fig:d05} mostra esse caso. Com uma vibração entre 2,3 e
+2,7\,g, em cima do limiar, houve um único alarme contínuo; sem a histerese,
+teriam sido três. O menor impacto detectado depende da amplitude: 20\,ms
+com pico de 5 a 6\,g e 70\,ms com pico de 2\,g.
 
-\section{Resumo da lista de materiais}   % Bill of materials summary
-\label{sec:bom}
-\begin{listamateriais}
-\texttt{esp} & ESP32 DevKit V1 (ESP32-WROOM-32) & 1 & a levantar & a levantar & a levantar & Semicondutor \\
-\texttt{imu} & Módulo GY-521 (MPU6050) & 1 & a levantar & a levantar & a levantar & Semicondutor \\
-\texttt{buzzer} & Módulo de buzzer (liga em nível baixo) & 1 & a levantar & a levantar & a levantar & Não específico \\
-\texttt{ledVermelho} & LED vermelho 5~mm (alarme) & 1 & a levantar & a levantar & a levantar & Semicondutor \\
-\texttt{ledVerde} & LED verde 5~mm (armado) & 1 & a levantar & a levantar & a levantar & Semicondutor \\
-\texttt{r1}, \texttt{r2} & Resistor 1/4~W & 2 & a levantar & a levantar & a levantar & Não específico \\
-\texttt{botao} & Botão táctil (opcional) & 1 & a levantar & a levantar & a levantar & Não específico \\
---- & Protoboard, jumpers e cabo USB & --- & a levantar & a levantar & a levantar & Não específico \\
-\end{listamateriais}
-
-% ---------------------------------------------------------------- Build
-\section{Instruções de montagem}   % Build instructions
-Monte o circuito na protoboard com estas ligações ao ESP32:
-\begin{itemize}
-  \item GY-521: VCC no 3V3, GND no GND, SDA no D21 e SCL no D22;
-  \item sinal do buzzer no D5;
-  \item LED do alarme no D4 e LED ``armado'' no D27, cada um com resistor em série até o GND;
-  \item botão de silenciar (opcional) entre o D33 e o GND.
-\end{itemize}
-O LED ``armado'' fica
-no D27 porque os GPIO 34 a 39 do ESP32 só funcionam como entrada. O buzzer usa PWM
-invertido, para que o D5 fique em nível alto (buzzer quieto) fora do alarme. Para gravar,
-gere o \texttt{config.h} com \texttt{gerar\_config.ps1 -Lab} e grave com
-\texttt{compilar.ps1} ou pela Arduino IDE (PubSubClient~\cite{pubsubclient}).
-
-% ---------------------------------------------------------------- Operation
-\section{Instruções de operação}   % Operation instructions
-\begin{enumerate}
-  \item Suba o servidor (\texttt{mosquitto.exe -c mosquitto.conf -v}).
-  \item Inicie o Node-RED~\cite{nodered}.
-  \item Ligue a placa e deixe-a parada por cerca de 3~s, para a calibração de zero. O LED verde indica que o sistema está armado.
-  \item Abra \texttt{http://<IP>:9001/alarme.html} e entre com o usuário \texttt{pagina}.
-\end{enumerate}
-Pelo Monitor Serial (115200 baud) há os comandos \texttt{estado}, \texttt{teste} (impacto
-simulado de +4\g por 50~ms), \texttt{limiar X}, \texttt{csv N} e \texttt{broker}. A porta
-1883 não tem TLS: use o servidor apenas em rede local de confiança.
-
-% ---------------------------------------------------------------- Validation
-\section{Validação e caracterização}   % Validation and characterization
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Validação em camadas: resumo dos testes realizados até 02/12/2026 (em cada um foram anotados o resultado esperado e o obtido).}
-\label{tab:val}
-\begin{tabularx}{\textwidth}{@{}lcL@{}}
-\toprule
-\textbf{Camada} & \textbf{Passou} & \textbf{Destaques} \\
-\midrule
-Detecção no PC (D01--D12) & 22/22 & 0 alarmes em repouso com ruído de até 0,3\g; pico de 1 amostra ignorado; impacto de +4\g detectado em 30~ms; vibração perto do limiar gera 1 alarme (3 sem histerese); $f_c = 11{,}50$~Hz \\
-Firmware no Wokwi (W-01--W-12) & 12/12 & pico de 4,29\g (PC: 4,30\g); 0 amostras perdidas; LWT \texttt{offline}; evento sem rede publicado depois; defeito do \texttt{alarme} retido achado e corrigido \\
-Simulador e painel (SIM, P) & 14/14 & 10~Hz; limiar inválido recusado com \texttt{ack}; histórico persistente; alarme único com vibração \\
-Broker TLS (T-01, T-02) & 13/13 & TLS 1.3 com CA própria; 12 casos de ACL: escrita proibida descartada; senha errada, anônimo, sem TLS e CA falsa recusados \\
-Servidor do laboratório & ok & sem senha ou com senha errada: \texttt{not authorised}; ACL barra o \texttt{esp32} no limiar; página entregue na 9001 \\
-Placa real & ok & \texttt{WHO\_AM\_I = 0x68}; 1,01\g em repouso; flash 80\% e RAM 15\% (TLS), flash 84\% (modo de laboratório); broker achado por mDNS; \texttt{teste} $\rightarrow$ alarme de 4,29\g no broker e página vermelha; buzzer apita só no alarme \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=0.95\textwidth,height=3.6cm,xlabel={tempo (s)},ylabel={$|a|$ (g)},
+\begin{axis}[width=0.86\columnwidth,height=4.6cm,xlabel={tempo (s)},ylabel={$|a|$ (g)},
   xmin=1.5,xmax=11,ymin=0,ymax=5.5,grid=major,grid style={gray!20},
   axis y line*=left,label style={font=\footnotesize},tick label style={font=\footnotesize},
-  legend style={font=\scriptsize,at={(0.5,1.03)},anchor=south,legend columns=4}]
+  legend style={font=\tiny,at={(0.5,1.03)},anchor=south,legend columns=2}]
   \addplot[gray,thin] table[col sep=comma,x expr=\thisrow{t_ms}/1000,y=mag_bruta]{../dados/deteccao_impacto.csv};
   \addlegendentry{$|a|$ bruta}
   \addplot[blue,thick] table[col sep=comma,x expr=\thisrow{t_ms}/1000,y=mag_filtrada]{../dados/deteccao_impacto.csv};
-  \addlegendentry{$|a|$ filtrada}
+  \addlegendentry{$|a|$ filtrada (EMA)}
   \addplot[red,dashed] table[col sep=comma,x expr=\thisrow{t_ms}/1000,y=limiar]{../dados/deteccao_impacto.csv};
   \addlegendentry{limiar $L$}
   \addplot[orange,dotted,thick] table[col sep=comma,x expr=\thisrow{t_ms}/1000,y=rearme]{../dados/deteccao_impacto.csv};
   \addlegendentry{rearme $L-H$}
 \end{axis}
-\begin{axis}[width=0.95\textwidth,height=3.6cm,xmin=1.5,xmax=11,ymin=-0.2,ymax=3.6,
+\begin{axis}[width=0.86\columnwidth,height=4.6cm,xmin=1.5,xmax=11,ymin=-0.2,ymax=3.6,
   axis y line*=right,axis x line=none,
   ytick={0,1,2,3},yticklabels={NORMAL,SUSPEITA,ALARME,ESPERA},yticklabel style={font=\tiny}]
   \addplot[green!50!black,thick,const plot] table[col sep=comma,x expr=\thisrow{t_ms}/1000,y=estado]{../dados/deteccao_impacto.csv};
 \end{axis}
 \end{tikzpicture}
-\caption{Teste D05 (sinal sintético): impacto meio-seno de 50~ms e +4\g em $t = 2$~s. Em
-verde, o estado da máquina (eixo da direita): ALARME por 3~s e ESPERA por 5~s.}
+\caption{Teste D05 (sinal sintético, 100\,Hz): impacto meio-seno de 50\,ms
+e +4\,g em $t = 2$\,s. Em verde, o estado da máquina (eixo da direita): o
+alarme dispara 30\,ms depois do início do impacto, dura 3\,s e é seguido
+por 5\,s de espera.}
 \label{fig:d05}
 \end{figure}
 
-A Tabela~\ref{tab:val} resume os testes, e a Fig.~\ref{fig:d05} mostra o caso D05.
-\textbf{Recursos já comprovados:} amostragem de 100~Hz em escala de $\pm 8$\g; detecção em
-30~ms (sinal sintético); impactos detectados a partir de 20~ms (pico de 5--6\g) ou de 70~ms
-(pico de 2\g); alarme local que funciona sem rede; queda da placa detectada em até 22,5~s;
-limiar ajustável à distância e guardado na NVS.
-\textbf{Limitações atuais:} a porta 1883 não tem cifra; a notificação do navegador só
-funciona em \texttt{localhost}; a memória flash está em 80--84\% de uso; os parâmetros de
-detecção ainda são os iniciais; o LED do alarme (D4) ainda não acende na bancada e está em
-diagnóstico.
-\textbf{Próximas etapas:} calibrar $L$, $N$, $H$ e o tempo de espera com dados reais
-(comando \texttt{csv}: repouso e batidas leves, médias e fortes); provar 20 batidas
-$\rightarrow$ 20 alarmes e 0 falsos alarmes em 5~min; ensaiar a robustez (queda do Wi-Fi e
-do broker, reset, latência fim a fim e 1~h de operação).
+\begin{table}[H]
+\centering\scriptsize
+\caption{Testes realizados até 02/12/2026.}
+\label{tab:testes}
+\begin{tabularx}{\columnwidth}{@{}lcX@{}}
+\toprule
+Camada & Passou & Destaques \\
+\midrule
+Detecção no PC & 22/22 & latência de 30\,ms; histerese: 1 alarme em vez de 3; $f_c = 11{,}50$\,Hz \\
+Wokwi & 12/12 & pico de 4,29\,g (PC: 4,30\,g); LWT \texttt{offline}; evento sem rede publicado depois \\
+Simulador e painel & 14/14 & limiar inválido recusado; histórico persistente \\
+Broker TLS & 13/13 & 12 casos de ACL; senha errada, anônimo, sem TLS e CA falsa recusados \\
+Servidor do lab. & ok & sem senha: \texttt{not authorised}; ACL barra o \texttt{esp32} no limiar \\
+Placa real & ok & \texttt{WHO\_AM\_I} = 0x68; 1,01\,g em repouso; broker achado por mDNS; \texttt{teste} $\rightarrow$ 4,29\,g no broker e página vermelha \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-% ---------------------------------------------------------------- Ethics / CRediT / Ack
-\section*{Declarações éticas}
-Este trabalho não envolveu seres humanos nem animais.
+No Wokwi, os 12 testes passaram. Um deles achou um defeito: depois de uma
+reconexão, o tópico \texttt{alarme} retido ainda mostrava ALARME. A correção
+(republicar o estado a cada conexão) foi conferida na segunda rodada. Os
+casos de ACL mostraram um comportamento importante: a publicação proibida
+não gera erro nenhum no cliente. Ela simplesmente some, e só o registro do
+broker mostra \texttt{Denied PUBLISH}.
 
-\section*{Declaração de contribuição dos autores (CRediT)}
-\textbf{Júlia Vital, Lyncolhn Neri, Cesar Peron, Sylvia Gomide e Vitor Falcade:}
-Conceituação, Metodologia, Software, Validação, Investigação, Escrita -- rascunho original,
-Escrita -- revisão e edição.
+Na placa real, o sensor respondeu \texttt{WHO\_AM\_I} = 0x68 e marcou
+1,01\,g em repouso. O firmware ocupa 80\,\% da flash e 15\,\% da RAM com
+TLS, e 84\,\% da flash no modo de laboratório. A placa achou o notebook por
+mDNS. O comando \texttt{teste} gerou um ALARME de 4,29\,g no broker,
+deixou a página vermelha e fez o buzzer apitar só durante o alarme. O LED
+verde acende no estado NORMAL. O LED vermelho (GPIO4) ainda não acende na
+bancada e está em diagnóstico.
 
-\section*{Agradecimentos}
-Ao Prof. Luiz Alberto Luz de Almeida, pela orientação e pelos roteiros da disciplina. Esta
-pesquisa não recebeu financiamento específico de agências de fomento dos setores público,
-comercial ou sem fins lucrativos.
+Há limitações: a porta 1883 não tem TLS, e a senha trafega aberta na rede
+local; a notificação do navegador só funciona em \texttt{localhost}, então
+no celular ficam o bipe e o aviso visual; e os parâmetros de detecção ainda
+são os iniciais, escolhidos com sinais sintéticos.
 
-\bibliography{referencias}
+%% ============================================================
+\section{Andamento e próximas etapas}
+
+Nesta parte, a detecção ganhou filtro e histerese e foi validada fora da
+placa, e o sistema passou a rodar no servidor do laboratório, com página
+web no lugar do Telegram. A Tab.~\ref{tab:andamento} resume a situação.
+
+\begin{table}[H]
+\centering\scriptsize
+\caption{Situação do projeto em 02/12/2026.}
+\label{tab:andamento}
+\begin{tabularx}{\columnwidth}{@{}Xl@{}}
+\toprule
+Item & Situação \\
+\midrule
+Firmware com 3 tarefas, filtro e histerese & feito \\
+Testes da detecção no PC (22/22) & feito \\
+Servidor do laboratório, ACL e página & feito \\
+Cadeia completa na placa (comando \texttt{teste}) & feito \\
+LED vermelho (GPIO4) & em diagnóstico \\
+Calibração com dados reais & próxima etapa \\
+20 batidas e 5\,min sem falso alarme & próxima etapa \\
+Robustez: Wi-Fi, broker, reset, latência, 1\,h & próxima etapa \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A calibração vai usar o comando \texttt{csv}, que despeja as amostras a
+100\,Hz, para gravar repouso e batidas leves, médias e fortes; com esses
+dados serão escolhidos $L$, $N$, $H$ e o tempo de espera. Falta também
+confirmar com o professor qual porta e qual taxa de publicação valem no
+broker da turma, já que aqui os dados vão a 10\,Hz para o servidor local.
+
+%% ============================================================
+{\footnotesize
+\setlength{\bibsep}{0pt}
+\bibliographystyle{elsarticle-num}
+\bibliography{referencias}}
+
 \end{document}
