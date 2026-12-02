@@ -186,14 +186,18 @@
   #historico li.alarme b { color: var(--vermelho); }
   #historico li small { color: var(--suave); font-family: var(--mono); font-size: .78rem; }
   #historico.so-alarmes li:not(.alarme) { display: none; }
+  [hidden] { display: none !important; }
+  .pagina-historico #historico { max-height: none; }
+  .pagina-historico .historico .miolo { min-height: 240px; }
+  .voltar { margin-left: auto; }
   .vazio { color: var(--suave); font-size: .85rem; text-align: center; padding: 18px 0; margin: 0; }
 
   .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fraco); flex: none; }
   .ponto.ok { background: var(--verde); } .ponto.mal { background: var(--vermelho); }
 
   /* ---------- tela de computador: tudo cabe numa tela, sem rolar ----------
-     coluna da esquerda = indicadores, tendencia (estica) e cartoes;
-     coluna da direita = historico, que rola por dentro */
+     painel = indicadores, tendencia (estica) e cartoes;
+     o historico fica na sua propria pagina e rola por dentro */
   @media (min-width: 1101px) and (min-height: 640px) {
     body { overflow: hidden; }
     .palco { padding: 12px; height: 100vh; }
@@ -204,9 +208,8 @@
     .conteudo { min-height: 0; }
     .barra-topo { padding: 10px 20px; }
     .principal { flex: 1 1 auto; min-height: 0; padding: 14px 20px 16px; gap: 12px;
-                 grid-template-columns: minmax(0, 1fr) clamp(260px, 24vw, 340px);
                  grid-template-rows: auto auto minmax(0, 1fr) auto; }
-    .principal > * { grid-column: 1; }
+    .principal.pagina-historico { grid-template-rows: auto minmax(0, 1fr); }
     .boas-vindas h1 { font-size: 1.45rem; }
     .kpi .miolo { min-height: 0; padding: 12px 16px; }
     .kpi .valor { margin-top: 6px; }
@@ -223,14 +226,13 @@
     .eixo-x { padding-top: 6px; }
     .trio .miolo { min-height: 0; padding: 12px 16px; gap: 6px; }
     #estado .grande { font-size: 1.9rem; }
-    .historico { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; min-height: 0; }
+    .historico { display: flex; flex-direction: column; min-height: 0; }
     .historico .miolo { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     #historico { max-height: none; overflow: visible; }
   }
 
   @media (min-width: 1101px) and (max-width: 1500px) {
     .app { grid-template-columns: 220px minmax(0, 1fr); }
-    .principal { grid-template-columns: minmax(0, 1fr) clamp(250px, 22vw, 300px) !important; }
     #estado .topico { display: none; }
     .info b { font-size: .7rem; word-break: normal; white-space: nowrap; }
     .info span { white-space: nowrap; }
@@ -301,10 +303,8 @@
     </div>
     <p class="grupo">Menu principal</p>
     <nav>
-      <a href="#topo" class="ativo"><svg class="i"><use href="#i-casa"/></svg>Painel</a>
-      <a href="#cartaoTendencia"><svg class="i"><use href="#i-pulso"/></svg>Tendência</a>
-      <a href="#cartaoLimiar"><svg class="i"><use href="#i-ajuste"/></svg>Limiar</a>
-      <a href="#painelHistorico"><svg class="i"><use href="#i-relogio"/></svg>Histórico</a>
+      <a href="#topo" class="ativo" id="navPainel"><svg class="i"><use href="#i-casa"/></svg>Painel</a>
+      <a href="#ver-historico" id="navHistorico"><svg class="i"><use href="#i-relogio"/></svg>Histórico</a>
       <button id="atalhoAvisos"><svg class="i"><use href="#i-sino"/></svg>Som e avisos</button>
     </nav>
     <hr>
@@ -325,7 +325,7 @@
 
   <main class="conteudo" id="topo">
     <div class="barra-topo">
-      <div class="trilha">Painel <svg class="i"><use href="#i-seta"/></svg> <b>Visão geral</b></div>
+      <div class="trilha">Painel <svg class="i"><use href="#i-seta"/></svg> <b id="trilhaAtual">Visão geral</b></div>
       <div class="login">
         <svg class="i"><use href="#i-chave"/></svg>
         <input id="usuario" type="text" value="pagina" autocomplete="username" aria-label="Usuário">
@@ -335,7 +335,7 @@
       </div>
     </div>
 
-    <div class="principal">
+    <div class="principal" id="paginaPainel">
       <div class="boas-vindas">
         <h1>Olá, equipe eq01</h1>
         <p class="conexao"><span class="ponto" id="pontoConexao"></span><span id="conexao">Desconectado. Servidor: <span id="servidor"></span></span></p>
@@ -423,11 +423,19 @@
           <div class="rodape"><span id="pilulaMag">aguardando</span><button class="pilula" id="avisos" title="Som e notificação do navegador">Ativar</button></div>
         </section>
       </div>
+    </div>
 
-      <!-- historico -->
+    <!-- pagina do historico: aberta pelo botao "Historico" do menu.
+         Fica no mesmo arquivo para a conexao MQTT e os eventos continuarem. -->
+    <div class="principal pagina-historico" id="paginaHistorico" hidden>
+      <div class="boas-vindas">
+        <h1>Histórico</h1>
+        <p class="conexao"><span id="resumoHistorico">nenhum evento</span></p>
+        <a class="link voltar" href="#topo">← voltar ao painel</a>
+      </div>
       <section class="casca historico" id="painelHistorico">
         <div class="cab">
-          <span class="rotulo">Histórico</span>
+          <span class="rotulo">Eventos desta sessão</span>
           <div class="abas"><button class="ativo" id="abaTodos">Todos</button><button id="abaAlarmes">Alarmes</button></div>
           <button class="link" id="limpar">Limpar</button>
         </div>
@@ -481,9 +489,27 @@ function registrar(texto, alarme = false) {
 }
 function atualizarVazio() {
   const soAlarmes = $("historico").classList.contains("so-alarmes");
-  const n = soAlarmes ? $("historico").querySelectorAll("li.alarme").length : $("historico").children.length;
-  $("vazio").style.display = n ? "none" : "";
+  const total = $("historico").children.length, nAl = $("historico").querySelectorAll("li.alarme").length;
+  $("vazio").style.display = (soAlarmes ? nAl : total) ? "none" : "";
+  $("resumoHistorico").textContent = total
+    ? `${total} evento${total > 1 ? "s" : ""} · ${nAl} alarme${nAl === 1 ? "" : "s"}` : "nenhum evento";
 }
+
+// ---------- paginas: painel e historico (mesmo arquivo, troca pelo #) ----------
+function mostrarPagina() {
+  const historico = location.hash === "#ver-historico";
+  $("paginaPainel").hidden = historico;
+  $("paginaHistorico").hidden = !historico;
+  $("navPainel").classList.toggle("ativo", !historico);
+  $("navHistorico").classList.toggle("ativo", historico);
+  $("trilhaAtual").textContent = historico ? "Histórico" : "Visão geral";
+  if (!historico && location.hash.length > 1) {
+    const alvo = document.getElementById(location.hash.slice(1));
+    if (alvo) alvo.scrollIntoView({ block: "center" });
+  }
+}
+window.addEventListener("hashchange", mostrarPagina);
+mostrarPagina();
 $("abaTodos").onclick = () => {
   $("historico").classList.remove("so-alarmes");
   $("abaTodos").classList.add("ativo"); $("abaAlarmes").classList.remove("ativo"); atualizarVazio();
