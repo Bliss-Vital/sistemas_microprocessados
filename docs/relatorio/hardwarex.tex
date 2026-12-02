@@ -1,0 +1,103 @@
+% =====================================================================
+% hardwarex.tex - preambulo comum dos relatorios no formato HardwareX
+%
+% Segue o modelo oficial da revista HardwareX (Elsevier), versao 2,
+% junho de 2021: https://doi.org/10.5281/zenodo.5078227
+% Guia dos autores: https://www.sciencedirect.com/journal/hardwarex
+%
+% Uso (ver modelo_hardwarex.tex):
+%   \documentclass[preprint,12pt]{elsarticle}
+%   \input{hardwarex}
+%
+% Os titulos das secoes estao em portugues; a correspondencia com os
+% titulos originais (em ingles) esta nos comentarios do modelo.
+% =====================================================================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+% ---------- textos fixos do elsarticle, em portugues ----------
+\abstracttitle{Resumo}
+\keywordtitle{Palavras-chave}
+\biboptions{numbers,sort&compress}
+\bibliographystyle{elsarticle-num}
+
+% ---------- rodape da primeira pagina ----------
+% \tiporelatorio e definido no documento (ex.: "Projeto -- Parte 3")
+\providecommand{\tiporelatorio}{Relatório}
+\myfooter[L]{\tiporelatorio{} --- Sistemas Microprocessados 2026.3, CECS/UFABC}
+
+% ---------- instrucoes do modelo ----------
+% No modelo HardwareX, as instrucoes aparecem em italico e devem ser
+% apagadas antes da entrega. Aqui elas ficam no macro \instrucao{...}:
+% com \instrucoesfalse (no documento) elas somem do PDF sem apagar nada.
+\newif\ifinstrucoes \instrucoestrue
+\newcommand{\instrucao}[1]{\ifinstrucoes{\par\noindent\color{gray!70!black}\itshape\small #1\par}\fi}
+% pendencias: aparecem em vermelho para nao esquecer de preencher
+% (\protected: o \affiliation do elsarticle expande o texto com \xdef)
+% (\leavevmode: sem ele, o \color no inicio de uma celula desce o texto uma linha)
+\protected\def\todo#1{\leavevmode{\color{red!70!black}\bfseries[#1]}}
+
+% ---------- tabelas do modelo ----------
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+% As duas tabelas longas (xltabular) nao tem legenda, mas o longtable soma 1
+% ao contador \LTcaptype (= table) ao comecar. \semnumero aponta, so dentro
+% do ambiente, para um contador descartavel: elas nao gastam numero de tabela.
+\newcounter{hxdescarte}
+\newcommand{\semnumero}{\renewcommand{\LTcaptype}{hxdescarte}}
+
+% Tabela de especificacoes (2 colunas: campo | conteudo)
+% \begin{especificacoes} \espec{Campo}{Conteudo} ... \end{especificacoes}
+\newenvironment{especificacoes}
+  {\par\medskip\noindent\textbf{Tabela de especificações}\par\smallskip\noindent
+   \tabularx{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{0.30\textwidth}L}\toprule}
+  {\bottomrule\endtabularx\par\medskip}
+\newcommand{\espec}[2]{#1 & #2 \\ \midrule}
+
+% Resumo dos arquivos de projeto (4 colunas do modelo)
+\newenvironment{arquivosprojeto}
+  {\semnumero\footnotesize\xltabular{\textwidth}{P{0.26\textwidth}P{0.16\textwidth}P{0.20\textwidth}L}
+   \toprule
+   \textbf{Nome do arquivo} & \textbf{Tipo de arquivo} & \textbf{Licença de código aberto} & \textbf{Local do arquivo} \\
+   \midrule\endhead
+   \bottomrule\endfoot}
+  {\endxltabular}
+
+% Resumo da lista de materiais (7 colunas do modelo)
+\newenvironment{listamateriais}
+  {\semnumero\footnotesize\setlength{\tabcolsep}{4pt}%
+   \xltabular{\textwidth}{P{0.14\textwidth}L>{\centering\arraybackslash}p{0.05\textwidth}%
+     >{\raggedleft\arraybackslash}p{0.09\textwidth}>{\raggedleft\arraybackslash}p{0.09\textwidth}%
+     P{0.14\textwidth}P{0.12\textwidth}}
+   \toprule
+   \textbf{Designador} & \textbf{Componente} & \textbf{Qtd.} & \textbf{Custo unitário (R\$)} &
+   \textbf{Custo total (R\$)} & \textbf{Fonte do material} & \textbf{Tipo de material} \\
+   \midrule\endhead
+   \bottomrule\endfoot}
+  {\endxltabular}
+
+% ---------- codigo ----------
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,
+  frame=single,rulecolor=\color{gray!50},numbers=left,numberstyle=\tiny\color{gray},
+  keywordstyle=\color{blue!60!black}\bfseries,commentstyle=\color{green!40!black}\itshape,
+  stringstyle=\color{red!50!black},showstringspaces=false,language=C++}

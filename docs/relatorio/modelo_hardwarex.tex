@@ -1,0 +1,328 @@
+% =====================================================================
+% modelo_hardwarex.tex - modelo dos relatorios no formato HardwareX
+%
+% Estrutura identica a do modelo oficial da HardwareX (versao 2, 06/2021,
+% doi:10.5281/zenodo.5078227). No modelo, "todas as secoes sao obrigatorias".
+%
+% Como usar:
+%   1. Copie este arquivo (ex.: relatorio_parte3.tex, relatorio_final.tex).
+%   2. Troque \tiporelatorio e preencha cada [pendencia em vermelho].
+%   3. Antes de entregar: \instrucoesfalse esconde as instrucoes em cinza,
+%      e nenhuma pendencia vermelha pode sobrar.
+%   4. Compile com:  .\compilar.ps1 relatorio_final
+%
+% Correspondencia dos titulos (modelo original -> este arquivo):
+%   Specifications table            -> Tabela de especificacoes
+%   Hardware in context             -> Hardware em contexto
+%   Hardware description            -> Descricao do hardware
+%   Design files / summary          -> Arquivos de projeto / Resumo dos arquivos de projeto
+%   Bill of materials / summary     -> Lista de materiais / Resumo da lista de materiais
+%   Build instructions              -> Instrucoes de montagem
+%   Operation instructions          -> Instrucoes de operacao
+%   Validation and characterization -> Validacao e caracterizacao
+%   Ethics statements               -> Declaracoes eticas
+%   CRediT author statement         -> Declaracao de contribuicao dos autores (CRediT)
+%   Acknowledgements                -> Agradecimentos
+%   References                      -> Referencias
+%
+% NUNCA coloque senhas, tokens, IPs do broker da turma ou o config.h aqui.
+% =====================================================================
+\documentclass[preprint,12pt]{elsarticle}
+\newcommand{\tiporelatorio}{Relatório final}   % ou: Projeto -- Parte 3
+\input{hardwarex}
+% \instrucoesfalse   % <- descomente na versao de entrega
+
+\begin{document}
+
+\begin{frontmatter}
+
+% Modelo: "Max. 20 words". Evite siglas e abreviacoes no titulo.
+\title{Alarme de impacto conectado de baixo custo com ESP32, acelerômetro MPU6050 e MQTT seguro \todo{rever o título}}
+
+% Modelo: listar todos os autores; marcar o autor correspondente com (*).
+\author[ufabc]{Júlia Vital\corref{cor}}
+\author[ufabc]{Lyncolhn Neri}
+\author[ufabc]{Cesar Peron}
+\author[ufabc]{Sylvia Gomide}
+\author[ufabc]{Vitor Falcade}
+\cortext[cor]{Autor(a) correspondente. E-mail: \todo{e-mail institucional}}
+% Modelo: endereco completo de cada instituicao.
+\affiliation[ufabc]{organization={Centro de Engenharia, Modelagem e Ciências Sociais Aplicadas (CECS), Universidade Federal do ABC (UFABC)},
+  addressline={\todo{endereço do campus}},
+  city={\todo{cidade}}, state={SP}, country={Brasil}}
+
+\begin{abstract}
+\instrucao{Máximo de 200 palavras. É a primeira coisa que o leitor vê: diga o que é o
+hardware, para que serve, quanto custa, o que o diferencia e como foi validado. Se um
+artigo de pesquisa usa este hardware, cite-o aqui.}
+\todo{resumo}
+\end{abstract}
+
+% Modelo: no minimo 3 e no maximo 6; nao repetir palavras do titulo;
+% nem genericas nem especificas demais. Separar com \sep.
+\begin{keyword}
+Internet das Coisas \sep detecção de impacto \sep histerese \sep FreeRTOS \sep Node-RED \sep TLS
+\end{keyword}
+
+\end{frontmatter}
+
+% =====================================================================
+% Specifications table
+% =====================================================================
+\begin{especificacoes}
+\espec{Nome do hardware}{\todo{nome do hardware}}
+% Modelo: escolher UMA area e apagar as demais:
+%  Engenharia e ciencia dos materiais | Quimica e bioquimica | Medica |
+%  Neurociencia | Ciencias biologicas | Ciencias ambientais, planetarias e
+%  agricolas | Ferramentas educacionais e alternativas de codigo aberto a
+%  infraestrutura existente | Geral
+\espec{Área temática}{Ferramentas educacionais e alternativas de código aberto à infraestrutura existente}
+% Modelo: escolher o tipo e apagar os demais:
+%  Ferramentas de imagem | Medicao de propriedades fisicas e sensores de
+%  laboratorio | Manipulacao e preparo de amostras biologicas | Medicoes e
+%  sensores de campo | Engenharia eletrica e ciencia da computacao |
+%  Engenharia mecanica e ciencia dos materiais | Outro (especificar)
+\espec{Tipo de hardware}{Engenharia elétrica e ciência da computação}
+% Modelo: o que este hardware substitui? Se nao houver: "Nao ha analogo comercial disponivel."
+\espec{Análogo comercial mais próximo}{\todo{ex.: sensor de vibração/impacto comercial com alarme e app}}
+% Modelo: todo o projeto deve ter licenca de codigo aberto (hardware e software).
+% Sugestao: CERN-OHL-P-2.0 (hardware) + MIT ou GPL-3.0 (firmware e scripts).
+\espec{Licença de código aberto}{\todo{licença do hardware e do software}}
+% Modelo: so um valor aproximado; o detalhamento vai na lista de materiais.
+\espec{Custo do hardware}{\todo{aprox. R\$ ...}}
+% Modelo: DOI no OSF, Mendeley Data ou Zenodo; sem repositorio externo:
+% "Disponivel no artigo".
+\espec{Repositório dos arquivos-fonte}{\todo{DOI do Zenodo/OSF/Mendeley Data ou ``Disponível no artigo''}}
+% Linha opcional (apague se nao tiver certificacao OSHWA):
+% \espec{UID da certificação OSHWA (opcional)}{...}
+\end{especificacoes}
+
+% =====================================================================
+\section{Hardware em contexto}   % Hardware in context
+% =====================================================================
+\instrucao{Descrição curta do hardware e do contexto: hardware aberto parecido e
+equipamentos comerciais da área.}
+
+\todo{contexto: alarmes de impacto e monitoramento por vibração; soluções comerciais;
+projetos abertos com ESP32 e MPU6050}~\cite{mpu6050_datasheet,esp32_datasheet,mqtt311}.
+
+% =====================================================================
+\section{Descrição do hardware}   % Hardware description
+% =====================================================================
+\instrucao{Destaque o que foi personalizado, não o passo a passo. Explique as diferenças
+e vantagens sobre o que já existe (custo, facilidade de uso, possibilidade de evolução).
+Termine com 3 a 5 tópicos sobre como outras pessoas podem usar o hardware, dentro ou fora
+da comunidade original.}
+
+\todo{descrição: arquitetura (sensor e alarme no núcleo 1, MQTT no núcleo 0), filtro EMA,
+detecção com histerese, alarme local independente da rede, TLS + ACL + LWT, painel e
+notificação}
+
+% Diagrama de blocos (exemplo; troque por figura definitiva)
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=6mm and 9mm,
+  bloco/.style={draw,rounded corners,align=center,minimum height=9mm,font=\small},
+  seta/.style={-{Stealth},thick}]
+  \node[bloco] (imu) {MPU6050\\(I\textsuperscript{2}C)};
+  \node[bloco,right=of imu] (esp) {ESP32\\DevKit V1};
+  \node[bloco,below=of esp] (local) {LEDs e\\buzzer};
+  \node[bloco,right=of esp] (broker) {Broker MQTT\\(TLS 8883)};
+  \node[bloco,right=of broker] (nr) {Node-RED\\(painel)};
+  \node[bloco,below=of nr] (tg) {Notificação};
+  \draw[seta] (imu) -- (esp);
+  \draw[seta] (esp) -- (local);
+  \draw[seta] (esp) -- node[above,font=\scriptsize]{Wi-Fi} (broker);
+  \draw[seta] (broker) -- (nr);
+  \draw[seta] (nr) -- (tg);
+\end{tikzpicture}
+\caption{Diagrama de blocos do sistema.}
+\label{fig:blocos}
+\end{figure}
+
+Como outras pessoas podem usar este hardware:
+\begin{itemize}
+  \item \todo{uso 1}
+  \item \todo{uso 2}
+  \item \todo{uso 3}
+\end{itemize}
+
+% =====================================================================
+\section*{Arquivos de projeto}   % Design files
+% =====================================================================
+\instrucao{Opções do modelo: (a) publicar no Mendeley Data, OSF ou Zenodo (recomendado,
+pois guardam versões); (b) enviar como material suplementar; (c) incluir no corpo do texto
+(ex.: como figuras). Firmware e software vão no repositório, com descrição e código bem
+comentado. Os arquivos devem ser editáveis.}
+
+% =====================================================================
+\section{Resumo dos arquivos de projeto}   % Design files summary
+% =====================================================================
+\instrucao{Uma linha por arquivo de projeto, incluindo os principais; apague as linhas
+vazias. Local: a URL do repositório ou ``Disponível com o artigo''.}
+
+\begin{arquivosprojeto}
+\texttt{alarme\_iot.ino} & Firmware (C++/Arduino) & \todo{licença} & \todo{repositório} \\
+\texttt{deteccao.h} & Firmware (C++) & \todo{licença} & \todo{repositório} \\
+\texttt{mpu6050.h} & Firmware (C++) & \todo{licença} & \todo{repositório} \\
+\texttt{config.example.h} & Firmware (modelo de configuração) & \todo{licença} & \todo{repositório} \\
+\texttt{diagram.json} & Circuito para simulação (Wokwi) & \todo{licença} & \todo{repositório} \\
+\texttt{fluxo\_alarme.json} & Fluxo do Node-RED & \todo{licença} & \todo{repositório} \\
+\texttt{broker\_local/*.ps1} & Scripts (PowerShell) & \todo{licença} & \todo{repositório} \\
+\texttt{sim\_mpu.py} & Simulador (Python) & \todo{licença} & \todo{repositório} \\
+\todo{esquema elétrico} & Figura / arquivo de CAD & \todo{licença} & \todo{repositório} \\
+\end{arquivosprojeto}
+
+\instrucao{Para cada arquivo da tabela, uma ou duas frases de descrição.}
+\begin{itemize}[leftmargin=*]
+  \item \texttt{alarme\_iot.ino}: \todo{descrição}
+  \item \texttt{deteccao.h}: \todo{descrição}
+  \item \texttt{mpu6050.h}: \todo{descrição}
+  \item \texttt{config.example.h}: modelo das configurações da placa; o \texttt{config.h} real, com as credenciais, fica fora do repositório.
+  \item \texttt{diagram.json}: \todo{descrição}
+  \item \texttt{fluxo\_alarme.json}: \todo{descrição; exportado sem credenciais}
+  \item \texttt{broker\_local/*.ps1}: \todo{descrição}
+  \item \texttt{sim\_mpu.py}: \todo{descrição}
+\end{itemize}
+
+% =====================================================================
+\section*{Lista de materiais}   % Bill of materials
+% =====================================================================
+\instrucao{Se a lista for longa ou complexa, publique uma planilha editável (ODS, Excel
+ou PDF) em um repositório aberto, como o OSF, e coloque o link aqui; ou envie como
+material suplementar.}
+
+% =====================================================================
+\section{Resumo da lista de materiais}   % Bill of materials summary
+% =====================================================================
+\instrucao{Uma linha por componente: todo componente com custo deve aparecer; apague as
+linhas vazias. Use, se possível, o mesmo designador dos arquivos de projeto (aqui, os
+identificadores do \texttt{diagram.json}). Fonte: de preferência, o link direto de compra.
+Tipo de material: metal, semicondutor, cerâmica, polímero, biomaterial, orgânico,
+inorgânico, compósito, nanomaterial, não específico ou outro.}
+
+\begin{listamateriais}
+\texttt{esp} & Placa ESP32 DevKit V1 (ESP32-WROOM-32) & 1 & \todo{} & \todo{} & \todo{link} & Semicondutor \\
+\texttt{imu} & Módulo GY-521 (MPU6050) & 1 & \todo{} & \todo{} & \todo{link} & Semicondutor \\
+\texttt{buzzer} & Buzzer passivo & 1 & \todo{} & \todo{} & \todo{link} & Não específico \\
+\texttt{ledVermelho} & LED vermelho 5 mm (alarme) & 1 & \todo{} & \todo{} & \todo{link} & Semicondutor \\
+\texttt{ledVerde} & LED verde 5 mm (armado) & 1 & \todo{} & \todo{} & \todo{link} & Semicondutor \\
+\texttt{r1}, \texttt{r2} & Resistor \todo{220 $\Omega$?}, 1/4 W & 2 & \todo{} & \todo{} & \todo{link} & Não específico \\
+\texttt{botao} & Botão táctil (silenciar; opcional) & 1 & \todo{} & \todo{} & \todo{link} & Não específico \\
+--- & Protoboard & 1 & \todo{} & \todo{} & \todo{link} & Polímero \\
+--- & Jumpers macho-macho & \todo{} & \todo{} & \todo{} & \todo{link} & Não específico \\
+--- & Cabo USB (dados) & 1 & \todo{} & \todo{} & \todo{link} & Não específico \\
+\midrule
+\multicolumn{4}{r}{\textbf{Total}} & \todo{} & & \\
+\end{listamateriais}
+
+\instrucao{Espaço para descrições adicionais dos materiais.}
+
+% =====================================================================
+\section{Instruções de montagem}   % Build instructions
+% =====================================================================
+\instrucao{Passo a passo detalhado, com tudo o que é preciso para reproduzir o hardware.
+Explique (e, se possível, caracterize) as decisões de projeto, inclusive as alternativas.
+Use esquemas, fotos e vídeos. Faça referência ao resumo dos arquivos de projeto e à lista
+de materiais. Destaque os riscos à segurança.}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ligações entre os componentes e a placa ESP32 DevKit V1.}
+\label{tab:pinos}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Componente} & \textbf{Terminal} & \textbf{Pino do ESP32} \\
+\midrule
+MPU6050 (GY-521) & VCC / GND & 3V3 / GND \\
+                 & SDA / SCL & D21 / D22 \\
+Buzzer passivo   & + / $-$   & D5 / GND (tom de 2,7~kHz por PWM) \\
+LED do alarme    & ânodo (via resistor) & D4 \\
+LED ``armado''   & ânodo (via resistor) & D27 \\
+LED azul da placa & ---      & GPIO 2 (MQTT conectado) \\
+Botão silenciar (opcional) & --- & D33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}
+  \item \todo{passo 1: montar o MPU6050 na protoboard (foto)}
+  \item \todo{passo 2: ...}
+  \item Gravar o firmware: \todo{Arduino IDE ou \texttt{firmware/compilar.ps1}}.
+\end{enumerate}
+
+\todo{decisões de projeto: por que o D27 e não o D35 (GPIO 34--39 são só entrada);
+buzzer passivo; alimentação do sensor em 3,3~V}
+
+% =====================================================================
+\section{Instruções de operação}   % Operation instructions
+% =====================================================================
+\instrucao{Passo a passo detalhado para operar o hardware com segurança e do jeito
+certo. Use recursos visuais quando necessário e destaque os riscos.}
+
+\begin{enumerate}
+  \item Iniciar o broker MQTT (TLS na porta 8883)~\cite{mosquitto}.
+  \item Iniciar o Node-RED e abrir o painel~\cite{nodered}.
+  \item Ligar a placa na USB e conferir no painel que ela ficou \emph{online}.
+  \item \todo{calibração, armar/desarmar, ajuste do limiar, silenciar o alarme}
+\end{enumerate}
+
+% =====================================================================
+\section{Validação e caracterização}   % Validation and characterization
+% =====================================================================
+\instrucao{Mostre o hardware funcionando em uma aplicação concreta. Se possível,
+caracterize o desempenho na faixa de parâmetros de operação. Termine com uma lista dos
+recursos e das limitações (ex.: taxa de amostragem, acerto, latência, tempo de operação).}
+
+\subsection{Calibração}
+\todo{histograma da magnitude em repouso vs. impacto; escolha do limiar, N, H e espera
+(dados em \texttt{docs/dados/})}
+
+\subsection{Detecção e falsos alarmes}
+\todo{20 batidas $\rightarrow$ 20 alarmes; 5 min em repouso $\rightarrow$ 0 falsos alarmes}
+
+\subsection{Latência e robustez}
+\todo{latência sensor $\rightarrow$ painel; queda de Wi-Fi e broker; \texttt{status}
+\emph{offline} em $\le$ 22,5~s pelo LWT; limiar restaurado da NVS após reset; teste de 1~h}
+
+\subsection*{Recursos e limitações}
+\begin{itemize}
+  \item \todo{recurso/limitação 1}
+  \item \todo{recurso/limitação 2}
+\end{itemize}
+
+% =====================================================================
+% Ethics statements / CRediT / Acknowledgements (blocos sem numero)
+% =====================================================================
+\section*{Declarações éticas}
+\instrucao{O modelo pede consentimento informado para trabalhos com seres humanos e
+conformidade com as normas para animais. Apague o que não se aplica.}
+Este trabalho não envolveu seres humanos nem animais.
+
+\section*{Declaração de contribuição dos autores (CRediT)}
+\instrucao{Use as categorias da taxonomia CRediT (Conceituação, Metodologia, Software,
+Validação, Análise formal, Investigação, Recursos, Curadoria de dados, Escrita -- rascunho
+original, Escrita -- revisão e edição, Visualização, Supervisão, Administração do projeto).}
+\begin{itemize}[leftmargin=*,label={}]
+  \item \textbf{Júlia Vital:} \todo{categorias}.
+  \item \textbf{Lyncolhn Neri:} \todo{categorias}.
+  \item \textbf{Cesar Peron:} \todo{categorias}.
+  \item \textbf{Sylvia Gomide:} \todo{categorias}.
+  \item \textbf{Vitor Falcade:} \todo{categorias}.
+\end{itemize}
+
+\section*{Agradecimentos}
+\instrucao{Quem contribuiu sem ser autor e as fontes de financiamento, no formato padrão.}
+Ao Prof. Luiz Alberto Luz de Almeida, pela orientação na disciplina de Sistemas
+Microprocessados. Esta pesquisa não recebeu financiamento específico de agências de
+fomento dos setores público, comercial ou sem fins lucrativos.
+
+% =====================================================================
+% References
+% =====================================================================
+% (\bibpreamble e do natbib: o texto sai logo abaixo do titulo "Referencias")
+\def\bibpreamble{\instrucao{O modelo pede pelo menos uma referência à publicação original
+do hardware adaptado e, se houver, ao repositório dos arquivos de projeto.}\medskip}
+\bibliography{referencias}
+
+\end{document}
