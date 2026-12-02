@@ -16,7 +16,10 @@
 \usepackage[utf8]{inputenc}
 \usepackage[brazilian]{babel}
 \usepackage{lmodern}
-\usepackage[a4paper,margin=2.5cm]{geometry}
+% (as opcoes 1p/3p/5p do elsarticle ja carregam o geometry)
+\makeatletter
+\@ifpackageloaded{geometry}{\geometry{a4paper,margin=2.5cm}}{\usepackage[a4paper,margin=2.5cm]{geometry}}
+\makeatother
 \usepackage{microtype}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
