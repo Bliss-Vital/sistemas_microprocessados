@@ -8,6 +8,8 @@
   - a SENHA e digitada no campo; nunca fica neste arquivo
   - assina sensor/eq01/{alarme,status,accel/xyz,threshold/ack}
   - publica o limiar em config/eq01/threshold (retido)
+  - botao "Som e avisos": publica config/eq01/buzzer (nao retido) e o
+    buzzer da placa da 3 bipes
   - visual "dashboard" neutro (cinza claro, menu lateral, numeros em fonte
     monoespacada, grafico em grade de quadradinhos); nada vem da internet
 ====================================================================== -->
@@ -457,7 +459,7 @@ const EQ = "eq01";
 const T = {
   alarme: `sensor/${EQ}/alarme`, status: `sensor/${EQ}/status`,
   dados: `sensor/${EQ}/accel/xyz`, ack: `sensor/${EQ}/threshold/ack`,
-  limiar: `config/${EQ}/threshold`,
+  limiar: `config/${EQ}/threshold`, buzzer: `config/${EQ}/buzzer`,
 };
 const $ = (id) => document.getElementById(id);
 const fmt = (v, c = 2) => Number(v).toFixed(c).replace(".", ",");
@@ -551,6 +553,13 @@ $("avisos").onclick = async () => {
   $("avisos").className = "pilula escura";
   $("avisosEstado").textContent = completo ? "som + notificação" : "só som";
   $("barraAvisos").style.width = completo ? "100%" : "50%";
+  // o buzzer da placa tambem apita (3 bipes), se a pagina estiver conectada
+  if (cliente && cliente.connected) {
+    cliente.publish(T.buzzer, "bip", { qos: 1, retain: false });
+    msg += " Bipe enviado para o buzzer da placa.";
+  } else {
+    msg += " (Conecte para o buzzer da placa apitar junto.)";
+  }
   registrar(msg);
   bip();
 };

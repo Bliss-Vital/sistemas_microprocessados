@@ -31,6 +31,7 @@
 #define TOPICO_STATUS    "sensor/eq01/status"
 #define TOPICO_ACK       "sensor/eq01/threshold/ack"
 #define TOPICO_LIMIAR    "config/eq01/threshold"
+#define TOPICO_BUZZER    "config/eq01/buzzer"     // bipe de teste pedido pela pagina
 
 // ---- Certificado da CA do broker (ca.crt, PUBLICO) -------------------
 static const char CA_CERT[] = R"EOF(

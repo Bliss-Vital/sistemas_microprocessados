@@ -46,6 +46,11 @@
 #ifndef MQTT_MDNS
 #define MQTT_MDNS ""      // nome do notebook na rede (sem ".local"); vazio = nao usa mDNS
 #endif
+#ifndef TOPICO_BUZZER
+// Botao "Som e avisos" da pagina: qualquer mensagem aqui faz o buzzer dar
+// 3 bipes curtos (teste do som). Nao retido. A ACL ja libera config/eq01/#.
+#define TOPICO_BUZZER "config/" EQUIPE "/buzzer"
+#endif
 #include "mpu6050.h"
 #include "deteccao.h"
 
@@ -98,6 +103,7 @@ static QueueHandle_t filaLimiar;     // mqtt   -> alarme   (1, sobrescreve)
 
 // Comandos do Serial (loop) para as tarefas: so flags atomicas simples
 static volatile bool pedidoTesteImpacto = false;
+static volatile bool pedidoBipRemoto = false;   // mqtt -> alarme: bipe de teste
 
 static Mpu6050 mpu;
 static Preferences prefs;
@@ -221,6 +227,8 @@ static void tarefaAlarme(void*) {
 
   bool silenciado = false;
   uint32_t contador = 0;
+  uint32_t inicioBip = 0;
+  bool bipAtivo = false;
   for (;;) {
     Amostra a;
     if (xQueueReceive(filaAmostras, &a, pdMS_TO_TICKS(100)) != pdTRUE) continue;
@@ -254,7 +262,15 @@ static void tarefaAlarme(void*) {
     if (alarme && digitalRead(PINO_BOTAO) == LOW) silenciado = true;
     digitalWrite(PINO_LED_ALARME, alarme ? HIGH : LOW);
     bool bip = ((a.tMs / 200) % 2) == 0;                  // 200 ms ligado / 200 ms desligado
-    buzzer(alarme && !silenciado && bip);
+    // bipe de teste pedido pela pagina: 3 x (180 ms ligado, 120 ms desligado)
+    if (pedidoBipRemoto) { pedidoBipRemoto = false; inicioBip = a.tMs; bipAtivo = true; }
+    bool bipRemoto = false;
+    if (bipAtivo) {
+      uint32_t dt = a.tMs - inicioBip;
+      if (dt >= 900) bipAtivo = false;
+      else bipRemoto = (dt % 300) < 180;
+    }
+    buzzer((alarme && !silenciado && bip) || bipRemoto);
     digitalWrite(PINO_LED_ARMADO, det.estado() == deteccao::Estado::NORMAL ? HIGH : LOW);
 
     estadoAtual = det.estado();
@@ -368,7 +384,12 @@ static bool escolherBroker() {
 #endif
 
 static void aoReceber(char* topico, byte* carga, unsigned int n) {
-  // So assinamos o limiar. Conversao estrita: "2.5" vale; "abc", "2.5x"
+  if (strcmp(topico, TOPICO_BUZZER) == 0) {   // botao de som da pagina
+    Serial.println("[mqtt] bipe de teste pedido pela pagina");
+    pedidoBipRemoto = true;
+    return;
+  }
+  // Fora o buzzer, so assinamos o limiar. Conversao estrita: "2.5" vale; "abc", "2.5x"
   // e vazio viram NaN e sao rejeitados pela deteccao (valida a faixa).
   char txt[16];
   if (n == 0 || n >= sizeof(txt)) {
@@ -427,6 +448,7 @@ static bool conectarMqtt() {
   }
   mqtt.publish(TOPICO_STATUS, "online", true);
   mqtt.subscribe(TOPICO_LIMIAR, 1);          // o retido chega logo em seguida
+  mqtt.subscribe(TOPICO_BUZZER, 1);          // bipe de teste (botao de som da pagina)
   republicarEstado = true;                   // corrige um "alarme" retido antigo
   Serial.println("[mqtt] conectado; status=online; assinando o limiar");
   return true;
