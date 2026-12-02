@@ -523,6 +523,10 @@ $("abaAlarmes").onclick = () => {
 $("limpar").onclick = () => { $("historico").innerHTML = ""; atualizarVazio(); };
 
 function bip() {
+  // celular Android: vibra junto com os bipes (iPhone ignora; precisa ter tocado em "Ativar")
+  if (avisosLigados && navigator.vibrate) {
+    try { navigator.vibrate([180, 120, 180, 120, 180]); } catch (e) {}
+  }
   if (!audio) return;
   const t0 = audio.currentTime;
   for (let i = 0; i < 3; i++) {
@@ -547,11 +551,13 @@ $("avisos").onclick = async () => {
     completo = p === "granted";
     msg += completo ? " Notificações ligadas." : " Notificações recusadas pelo navegador.";
   } else {
-    msg += " Notificações só funcionam em http://localhost (no celular, fica só o som).";
+    msg += " Notificações só funcionam em http://localhost (no celular, fica som e vibração).";
   }
+  const vibra = "vibrate" in navigator;
+  if (vibra) msg += " Vibração ligada.";
   $("avisos").textContent = "Ligado";
   $("avisos").className = "pilula escura";
-  $("avisosEstado").textContent = completo ? "som + notificação" : "só som";
+  $("avisosEstado").textContent = completo ? "som + notificação" : vibra ? "som + vibração" : "só som";
   $("barraAvisos").style.width = completo ? "100%" : "50%";
   // o buzzer da placa tambem apita (3 bipes), se a pagina estiver conectada
   if (cliente && cliente.connected) {
